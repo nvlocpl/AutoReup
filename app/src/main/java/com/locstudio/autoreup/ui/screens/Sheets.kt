@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,9 +51,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -64,6 +67,7 @@ import com.locstudio.autoreup.data.model.ProcessedHistoryItem
 import com.locstudio.autoreup.data.model.ProcessedVideo
 import com.locstudio.autoreup.data.model.WatermarkMode
 import com.locstudio.autoreup.data.model.WatermarkPosition
+import com.locstudio.autoreup.data.model.WatermarkStyle
 import com.locstudio.autoreup.media.WatermarkBitmapFactory
 import com.locstudio.autoreup.publish.CaptionProcessor
 import com.locstudio.autoreup.ui.theme.NeoBrutalButton
@@ -223,6 +227,7 @@ fun BrandSettingsSheet(
     // Key on Unit so picking a PNG logo does not wipe unsaved edits in the open sheet.
     var local by remember { mutableStateOf(config) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val context = LocalContext.current
 
     val logoBitmap: Bitmap? = remember(config.logoPath) {
         WatermarkBitmapFactory.decodeSampledBitmap(config.logoPath, maxEdgePx = 256)
@@ -266,7 +271,14 @@ fun BrandSettingsSheet(
             OutlinedTextField(
                 value = local.channelName,
                 onValueChange = { local = local.copy(channelName = it) },
-                label = { Text("Tên kênh / Watermark chữ") },
+                label = { Text("Dòng chữ chính (Tên kênh / Tem)") },
+                placeholder = {
+                    Text(
+                        "vd: @TenKenh hoặc chữ muốn gắn",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
@@ -277,6 +289,150 @@ fun BrandSettingsSheet(
                     unfocusedContainerColor = NeoPalette.White
                 )
             )
+
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedTextField(
+                value = local.subText,
+                onValueChange = { local = local.copy(subText = it) },
+                label = { Text("Dòng chữ phụ bên dưới (tùy chọn)") },
+                placeholder = {
+                    Text(
+                        "vd: khẩu hiệu ngắn (bỏ trống nếu dùng 1 dòng)",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = NeoPalette.Ink,
+                    unfocusedBorderColor = NeoPalette.Ink,
+                    focusedContainerColor = NeoPalette.White,
+                    unfocusedContainerColor = NeoPalette.White
+                )
+            )
+
+            if (local.mode != WatermarkMode.OFF) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Chọn mẫu tem chữ (xem trước)",
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp)
+                    )
+                    NeoTagChip(
+                        text = local.style.label,
+                        backgroundColor = NeoPalette.PeachBg
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // Large real-time preview of user's current text + selected template
+                val heroPreviewBitmap = remember(local.channelName, local.subText, local.style) {
+                    WatermarkBitmapFactory.createStylePreviewBitmap(
+                        mainText = local.channelName,
+                        subText = local.subText,
+                        style = local.style,
+                        targetWidth = 420,
+                        context = context
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(92.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(
+                            Brush.linearGradient(
+                                listOf(
+                                    Color(0xFF0F172A),
+                                    Color(0xFF1E1B4B),
+                                    Color(0xFF134E4A)
+                                )
+                            )
+                        )
+                        .border(2.dp, NeoPalette.Ink, RoundedCornerShape(14.dp))
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(
+                        bitmap = heroPreviewBitmap.asImageBitmap(),
+                        contentDescription = local.style.label,
+                        contentScale = ContentScale.Fit,
+                        alpha = (local.opacityPercent.coerceIn(15, 100) / 100f),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    WatermarkStyle.entries.forEach { styleOption ->
+                        val isSelected = local.style == styleOption
+                        val thumbBitmap = remember(local.channelName, local.subText, styleOption) {
+                            WatermarkBitmapFactory.createStylePreviewBitmap(
+                                mainText = local.channelName,
+                                subText = local.subText,
+                                style = styleOption,
+                                targetWidth = 260,
+                                context = context
+                            )
+                        }
+                        NeoBrutalCard(
+                            containerColor = if (isSelected) NeoPalette.PeachBg else NeoPalette.White,
+                            borderColor = NeoPalette.Ink,
+                            borderWidth = if (isSelected) 3.dp else 2.dp,
+                            shadowOffset = if (isSelected) 4.dp else 2.dp,
+                            cornerRadius = 12.dp,
+                            contentPadding = PaddingValues(8.dp),
+                            modifier = Modifier.width(154.dp),
+                            onClick = { local = local.copy(style = styleOption) }
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(60.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(Color(0xFF111827))
+                                        .padding(4.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Image(
+                                        bitmap = thumbBitmap.asImageBitmap(),
+                                        contentDescription = styleOption.label,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                                Text(
+                                    text = styleOption.label,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                NeoTagChip(
+                                    text = if (isSelected) "✓ Đang chọn" else styleOption.badgeTag,
+                                    backgroundColor = if (isSelected) NeoPalette.MintBg else NeoPalette.SoftGray
+                                )
+                            }
+                        }
+                    }
+                }
+            }
 
             Spacer(modifier = Modifier.height(10.dp))
             NeoBrutalCard(containerColor = NeoPalette.White, contentPadding = PaddingValues(12.dp)) {

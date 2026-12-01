@@ -92,7 +92,7 @@ class VideoProcessor(private val context: Context) {
                 }
             }
 
-            val watermarkBitmap = WatermarkBitmapFactory.createWatermarkBitmap(brand, targetWidth)
+            val watermarkBitmap = WatermarkBitmapFactory.createWatermarkBitmap(brand, targetWidth, context)
             if (watermarkBitmap != null) {
                 val alpha = (brand.opacityPercent.coerceIn(10, 100) / 100f)
                 val overlaySettings = StaticOverlaySettings.Builder()

@@ -15,6 +15,7 @@ import com.locstudio.autoreup.data.model.ProcessedHistoryItem
 import com.locstudio.autoreup.data.model.ReupSettings
 import com.locstudio.autoreup.data.model.WatermarkMode
 import com.locstudio.autoreup.data.model.WatermarkPosition
+import com.locstudio.autoreup.data.model.WatermarkStyle
 import com.locstudio.autoreup.data.network.optCleanString
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -42,6 +43,8 @@ class SettingsRepository(private val context: Context) {
 
         val BRAND_MODE = stringPreferencesKey("brand_mode")
         val CHANNEL_NAME = stringPreferencesKey("brand_channel_name")
+        val BRAND_SUBTEXT = stringPreferencesKey("brand_subtext")
+        val BRAND_STYLE = stringPreferencesKey("brand_style")
         val LOGO_PATH = stringPreferencesKey("brand_logo_path")
         val BRAND_POSITION = stringPreferencesKey("brand_position")
         val BRAND_OPACITY = intPreferencesKey("brand_opacity")
@@ -68,6 +71,10 @@ class SettingsRepository(private val context: Context) {
             WatermarkPosition.entries.firstOrNull { it.name == raw }
         } ?: WatermarkPosition.TOP_LEFT
 
+        val style = prefs[Keys.BRAND_STYLE]?.let { raw ->
+            WatermarkStyle.entries.firstOrNull { it.name == raw }
+        } ?: WatermarkStyle.NEON_3D_PURPLE
+
         ReupSettings(
             antiDup = AntiDupConfig(
                 enabled = prefs[Keys.ANTIDUP_ENABLED] ?: true,
@@ -80,10 +87,12 @@ class SettingsRepository(private val context: Context) {
             brand = BrandConfig(
                 mode = mode,
                 channelName = prefs[Keys.CHANNEL_NAME] ?: "@LocShorts",
+                subText = prefs[Keys.BRAND_SUBTEXT] ?: "",
+                style = style,
                 logoPath = prefs[Keys.LOGO_PATH]?.takeIf { File(it).exists() },
                 position = position,
-                opacityPercent = prefs[Keys.BRAND_OPACITY] ?: 65,
-                scalePercent = prefs[Keys.BRAND_SCALE] ?: 26
+                opacityPercent = prefs[Keys.BRAND_OPACITY] ?: 85,
+                scalePercent = prefs[Keys.BRAND_SCALE] ?: 30
             ),
             caption = CaptionConfig(
                 stripOldHashtags = prefs[Keys.STRIP_HASHTAGS] ?: true,
@@ -110,6 +119,8 @@ class SettingsRepository(private val context: Context) {
         context.dataStore.edit { prefs ->
             prefs[Keys.BRAND_MODE] = config.mode.name
             prefs[Keys.CHANNEL_NAME] = config.channelName
+            prefs[Keys.BRAND_SUBTEXT] = config.subText
+            prefs[Keys.BRAND_STYLE] = config.style.name
             if (config.logoPath != null) {
                 prefs[Keys.LOGO_PATH] = config.logoPath
             } else {

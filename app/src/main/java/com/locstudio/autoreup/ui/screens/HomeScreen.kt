@@ -411,9 +411,9 @@ fun HomeScreen(viewModel: MainViewModel) {
             val brand = state.settings.brand
             val brandSummary = when (brand.mode) {
                 WatermarkMode.OFF -> "Đang tắt nhãn"
-                WatermarkMode.TEXT -> "${brand.channelName} • Mờ ${brand.opacityPercent}%"
+                WatermarkMode.TEXT -> "${brand.style.label} • ${brand.channelName} • Mờ ${brand.opacityPercent}%"
                 WatermarkMode.LOGO -> "Logo PNG • ${brand.position.shortLabel}"
-                WatermarkMode.BOTH -> "Logo + ${brand.channelName}"
+                WatermarkMode.BOTH -> "Logo + ${brand.style.label} • ${brand.channelName}"
             }
 
             val caption = state.settings.caption

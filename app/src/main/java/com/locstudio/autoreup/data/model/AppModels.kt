@@ -1,10 +1,18 @@
 package com.locstudio.autoreup.data.model
 
 enum class WatermarkMode(val label: String) {
-    TEXT("Tên kênh"),
+    TEXT("Tem chữ"),
     LOGO("Logo PNG"),
-    BOTH("Logo + Tên"),
+    BOTH("Logo + Chữ"),
     OFF("Tắt nhãn")
+}
+
+enum class WatermarkStyle(val label: String, val badgeTag: String) {
+    NEON_3D_PURPLE("3D Tím Xanh", "Nổi bật"),
+    NEON_CYAN_PINK("Neon Phát Sáng", "TikTok"),
+    GOLD_METALLIC_3D("Gold Ánh Kim", "3D Đậm"),
+    CLEAN_MINIMAL("Trắng Tối Giản", "Sạch nét"),
+    NEO_PILL("Nhãn Đóng Khung", "Cổ điển")
 }
 
 enum class WatermarkPosition(
@@ -69,10 +77,12 @@ data class AntiDupConfig(
 data class BrandConfig(
     val mode: WatermarkMode = WatermarkMode.TEXT,
     val channelName: String = "@LocShorts",
+    val subText: String = "",
+    val style: WatermarkStyle = WatermarkStyle.NEON_3D_PURPLE,
     val logoPath: String? = null,
     val position: WatermarkPosition = WatermarkPosition.TOP_LEFT,
-    val opacityPercent: Int = 65,
-    val scalePercent: Int = 26
+    val opacityPercent: Int = 85,
+    val scalePercent: Int = 30
 )
 
 data class CaptionConfig(
