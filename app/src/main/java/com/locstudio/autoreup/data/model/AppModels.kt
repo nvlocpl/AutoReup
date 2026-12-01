@@ -125,7 +125,8 @@ data class ProcessedVideo(
     val height: Int,
     val fileSizeBytes: Long,
     val finalCaption: String,
-    val isProcessed: Boolean = true
+    val isProcessed: Boolean = true,
+    val savedToDevice: Boolean = false
 )
 
 data class ProcessedHistoryItem(

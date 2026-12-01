@@ -30,10 +30,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.BrandingWatermark
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Clear
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.PlayCircle
@@ -43,6 +46,7 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material.icons.rounded.VideoLibrary
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -51,6 +55,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -70,6 +75,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.locstudio.autoreup.AutoReupApp
 import com.locstudio.autoreup.BuildConfig
 import com.locstudio.autoreup.data.model.PipelineStage
+import com.locstudio.autoreup.data.model.ProcessedHistoryItem
 import com.locstudio.autoreup.data.model.PublishTarget
 import com.locstudio.autoreup.data.model.WatermarkMode
 import com.locstudio.autoreup.ui.components.VideoPreviewPlayer
@@ -80,11 +86,18 @@ import com.locstudio.autoreup.ui.theme.NeoIconBadge
 import com.locstudio.autoreup.ui.theme.NeoPalette
 import com.locstudio.autoreup.ui.theme.NeoSectionHeader
 import com.locstudio.autoreup.ui.theme.NeoTagChip
+import kotlinx.coroutines.delay
 import java.io.File
 import java.util.Locale
 
 private enum class ActiveSheet {
     NONE, DOWNLOAD, ANTIDUP, BRAND, CAPTION, HISTORY, SETTINGS
+}
+
+private sealed interface PendingDownloadConfirm {
+    data class FromUrl(val url: String) : PendingDownloadConfirm
+    data object CurrentVideo : PendingDownloadConfirm
+    data class HistoryItem(val item: ProcessedHistoryItem) : PendingDownloadConfirm
 }
 
 @Composable
@@ -94,6 +107,7 @@ fun HomeScreen(viewModel: MainViewModel) {
     val appUpdater = (context.applicationContext as AutoReupApp).appUpdater
     val clipboard = LocalClipboardManager.current
     var activeSheet by remember { mutableStateOf(ActiveSheet.NONE) }
+    var pendingDownloadConfirm by remember { mutableStateOf<PendingDownloadConfirm?>(null) }
 
     val logoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -130,6 +144,13 @@ fun HomeScreen(viewModel: MainViewModel) {
         val msg = state.toastMessage ?: return@LaunchedEffect
         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
         viewModel.consumeToast()
+    }
+
+    LaunchedEffect(state.actionBanner?.id) {
+        if (state.actionBanner != null) {
+            delay(4800L)
+            viewModel.dismissActionBanner()
+        }
     }
 
     val isBusy = state.stage == PipelineStage.DOWNLOADING || state.stage == PipelineStage.PROCESSING
@@ -191,6 +212,51 @@ fun HomeScreen(viewModel: MainViewModel) {
                             style = MaterialTheme.typography.labelSmall,
                             maxLines = 1
                         )
+                    }
+                }
+            }
+
+            // Explicit Action Feedback Banner so every save, copy, delete, or error confirms clearly
+            val banner = state.actionBanner
+            AnimatedVisibility(visible = banner != null) {
+                if (banner != null) {
+                    NeoBrutalCard(
+                        containerColor = if (banner.isError) NeoPalette.DangerBg else NeoPalette.MintBg,
+                        cornerRadius = 12.dp,
+                        shadowOffset = 3.dp,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = if (banner.isError) Icons.Rounded.ErrorOutline else Icons.Rounded.CheckCircle,
+                                contentDescription = null,
+                                tint = if (banner.isError) NeoPalette.DangerRed else NeoPalette.MintAccent,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = banner.message,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (banner.isError) NeoPalette.DangerRed else NeoPalette.Ink
+                                ),
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(
+                                onClick = viewModel::dismissActionBanner,
+                                modifier = Modifier.size(26.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = "Đóng thông báo",
+                                    tint = NeoPalette.Ink,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -261,7 +327,7 @@ fun HomeScreen(viewModel: MainViewModel) {
                         enabled = !isBusy,
                         trailingIcon = {
                             if (state.urlInput.isNotBlank() && !isBusy) {
-                                IconButton(onClick = viewModel::clearInput) {
+                                IconButton(onClick = { viewModel.clearInput() }) {
                                     Icon(Icons.Rounded.Clear, contentDescription = "Xóa", tint = NeoPalette.Ink)
                                 }
                             }
@@ -293,7 +359,13 @@ fun HomeScreen(viewModel: MainViewModel) {
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight(),
-                            onClick = viewModel::downloadOnly
+                            onClick = {
+                                if (state.urlInput.isBlank()) {
+                                    viewModel.reportMissingLink()
+                                } else {
+                                    pendingDownloadConfirm = PendingDownloadConfirm.FromUrl(state.urlInput)
+                                }
+                            }
                         )
                         NeoBrutalButton(
                             text = if (isBusy) "Đang chạy..." else "Chạy 4 bước",
@@ -383,10 +455,10 @@ fun HomeScreen(viewModel: MainViewModel) {
                         canReprocess = state.downloadedVideo != null,
                         onCaptionChange = viewModel::onCaptionChanged,
                         onCopyCaption = viewModel::copyCaptionNow,
-                        onDownloadToDevice = viewModel::downloadCurrentVideoToDevice,
+                        onDownloadToDevice = { pendingDownloadConfirm = PendingDownloadConfirm.CurrentVideo },
                         onPublish = viewModel::publishTo,
                         onReprocess = viewModel::reprocessCurrentVideo,
-                        onReset = viewModel::clearInput
+                        onReset = { viewModel.clearInput() }
                     )
                 }
             }
@@ -544,9 +616,22 @@ fun HomeScreen(viewModel: MainViewModel) {
             currentProcessed = state.processedVideo,
             historyItems = state.history,
             isBusy = isBusy,
-            onDownloadFromUrl = viewModel::downloadFromUrl,
-            onDownloadCurrent = viewModel::downloadCurrentVideoToDevice,
-            onDownloadHistoryItem = viewModel::downloadHistoryItemToDevice,
+            onDownloadFromUrl = { enteredUrl ->
+                if (enteredUrl.isBlank()) {
+                    viewModel.reportMissingLink()
+                } else {
+                    activeSheet = ActiveSheet.NONE
+                    pendingDownloadConfirm = PendingDownloadConfirm.FromUrl(enteredUrl)
+                }
+            },
+            onDownloadCurrent = {
+                activeSheet = ActiveSheet.NONE
+                pendingDownloadConfirm = PendingDownloadConfirm.CurrentVideo
+            },
+            onDownloadHistoryItem = { item ->
+                activeSheet = ActiveSheet.NONE
+                pendingDownloadConfirm = PendingDownloadConfirm.HistoryItem(item)
+            },
             onOpenHistoryItem = viewModel::loadFromHistory,
             onDismiss = { activeSheet = ActiveSheet.NONE }
         )
@@ -569,7 +654,10 @@ fun HomeScreen(viewModel: MainViewModel) {
         ActiveSheet.HISTORY -> HistorySheet(
             items = state.history,
             onSelect = viewModel::loadFromHistory,
-            onDownload = viewModel::downloadHistoryItemToDevice,
+            onDownload = { item ->
+                activeSheet = ActiveSheet.NONE
+                pendingDownloadConfirm = PendingDownloadConfirm.HistoryItem(item)
+            },
             onDelete = viewModel::deleteHistoryItem,
             onDismiss = { activeSheet = ActiveSheet.NONE }
         )
@@ -582,6 +670,66 @@ fun HomeScreen(viewModel: MainViewModel) {
             onCheckUpdate = viewModel::saveAndCheckUpdateRepo,
             onDownloadAndInstall = viewModel::downloadAndInstallUpdate,
             onDismiss = { activeSheet = ActiveSheet.NONE }
+        )
+    }
+
+    val confirmTarget = pendingDownloadConfirm
+    if (confirmTarget != null) {
+        val confirmBody = when (confirmTarget) {
+            is PendingDownloadConfirm.FromUrl ->
+                "Bạn có đồng ý tải video gốc không logo từ link TikTok này và lưu về thư mục Download/AutoReup & Movies/AutoReup trên máy không?"
+            is PendingDownloadConfirm.CurrentVideo,
+            is PendingDownloadConfirm.HistoryItem ->
+                "Bạn có đồng ý lưu video này về thư mục Download/AutoReup & Movies/AutoReup trên điện thoại không?"
+        }
+        AlertDialog(
+            onDismissRequest = {
+                pendingDownloadConfirm = null
+                viewModel.notifyDownloadCancelled()
+            },
+            containerColor = NeoPalette.CreamBg,
+            title = {
+                Text(
+                    text = "Xác nhận tải video xuống máy?",
+                    style = MaterialTheme.typography.titleLarge
+                )
+            },
+            text = {
+                Text(
+                    text = confirmBody,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        pendingDownloadConfirm = null
+                        viewModel.notifyDownloadCancelled()
+                    }
+                ) {
+                    Text(
+                        text = "Hủy",
+                        style = MaterialTheme.typography.labelLarge.copy(color = NeoPalette.MutedInk)
+                    )
+                }
+            },
+            confirmButton = {
+                NeoBrutalButton(
+                    text = "Đồng ý, Tải về",
+                    icon = Icons.Rounded.Download,
+                    containerColor = NeoPalette.SkyBg,
+                    modifier = Modifier.widthIn(min = 148.dp),
+                    onClick = {
+                        val action = confirmTarget
+                        pendingDownloadConfirm = null
+                        when (action) {
+                            is PendingDownloadConfirm.FromUrl -> viewModel.downloadFromUrl(action.url)
+                            is PendingDownloadConfirm.CurrentVideo -> viewModel.downloadCurrentVideoToDevice()
+                            is PendingDownloadConfirm.HistoryItem -> viewModel.downloadHistoryItemToDevice(action.item)
+                        }
+                    }
+                )
+            }
         )
     }
 }
@@ -628,13 +776,14 @@ private fun ReadyPublishCard(
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (isDownloadOnly) "Đã tải sạch • Bản gốc" else "Bước 4 • Sẵn sàng xuất bản",
+                            text = if (isDownloadOnly) "Đã tải sạch • Bản gốc" else "Bước 4 • Sẵn sàng đăng",
                             style = MaterialTheme.typography.titleMedium,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "${processed.width}x${processed.height} • $sizeMb • Download/AutoReup",
+                            text = "${processed.width}x${processed.height} • $sizeMb • " +
+                                if (processed.savedToDevice) "Đã lưu Download/AutoReup" else "Chưa lưu ra máy (chỉ để đăng)",
                             style = MaterialTheme.typography.bodySmall,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis

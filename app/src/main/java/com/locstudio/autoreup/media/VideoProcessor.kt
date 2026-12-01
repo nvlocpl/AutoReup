@@ -137,10 +137,7 @@ class VideoProcessor(private val context: Context) {
             }
         }
 
-        withContext(Dispatchers.IO) {
-            MediaStorageHelper.saveCopyToPublicGallery(context, outputFile)
-        }
-
+        // Video stays strictly in app-private cache until the user explicitly confirms Download.
         val shareUri = MediaStorageHelper.getShareUri(context, outputFile)
 
         ProcessOutput(

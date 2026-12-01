@@ -30,12 +30,19 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.Locale
 import java.util.UUID
 
 sealed interface InstallAction {
     data object RequestPermission : InstallAction
     data class InstallApk(val apkPath: String) : InstallAction
 }
+
+data class ActionFeedback(
+    val id: Long,
+    val message: String,
+    val isError: Boolean = false
+)
 
 data class UpdateUiState(
     val checking: Boolean = false,
@@ -60,7 +67,8 @@ data class MainUiState(
     val settings: ReupSettings = ReupSettings(),
     val history: List<ProcessedHistoryItem> = emptyList(),
     val updateState: UpdateUiState = UpdateUiState(),
-    val toastMessage: String? = null
+    val toastMessage: String? = null,
+    val actionBanner: ActionFeedback? = null
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -76,6 +84,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
 
     private var pipelineJob: Job? = null
+    private var feedbackSeq: Long = 0L
 
     init {
         viewModelScope.launch {
@@ -111,11 +120,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun onPasteText(clipboardText: String?) {
         if (clipboardText.isNullOrBlank()) {
-            showToast("Clipboard đang trống")
+            reportAction("Clipboard đang trống, chưa có link để dán", isError = true)
             return
         }
-        val extracted = TikTokUrlParser.extractTikTokUrl(clipboardText) ?: clipboardText.trim()
-        _uiState.update { it.copy(urlInput = extracted, errorMessage = null) }
+        val parsed = TikTokUrlParser.extractTikTokUrl(clipboardText)
+        val finalUrl = parsed ?: clipboardText.trim()
+        _uiState.update { it.copy(urlInput = finalUrl, errorMessage = null) }
+        if (parsed != null) {
+            reportAction("✓ Đã dán link TikTok sẵn sàng xử lý")
+        } else {
+            reportAction("Đã dán nội dung vào ô link — kiểm tra lại nếu chưa đúng link TikTok")
+        }
     }
 
     fun onIncomingShareText(sharedText: String) {
@@ -139,7 +154,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun clearInput() {
+    fun clearInput(announce: Boolean = true) {
         pipelineJob?.cancel()
         _uiState.update {
             it.copy(
@@ -153,6 +168,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 editableCaption = ""
             )
         }
+        if (announce) {
+            reportAction("✓ Đã làm mới, sẵn sàng cho video tiếp theo")
+        }
+    }
+
+    fun reportMissingLink() {
+        reportAction("Hãy dán link TikTok trước khi thực hiện", isError = true)
+    }
+
+    fun notifyDownloadCancelled() {
+        reportAction("Đã hủy tải — không lưu file nào về máy")
     }
 
     fun downloadOnly() = startPipeline(downloadOnly = true)
@@ -169,7 +195,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun startPipeline(downloadOnly: Boolean) {
         val rawUrl = _uiState.value.urlInput.trim()
         if (rawUrl.isBlank()) {
-            showToast("Hãy dán link TikTok trước")
+            reportMissingLink()
             return
         }
 
@@ -255,21 +281,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val savedMsg = if (savedPublic) {
                     "Đã tải sạch & lưu vào Download/AutoReup (${cleanExport.name})!"
                 } else {
-                    "Đã tải xong bản sạch trong app — bấm Chia sẻ hoặc Tải xuống để xuất file!"
+                    "Đã tải xong video trong app — nhưng không lưu được vào Download/AutoReup!"
                 }
                 _uiState.update {
                     it.copy(
                         downloadedVideo = downloaded,
-                        processedVideo = cleanOutput,
+                        processedVideo = cleanOutput.copy(savedToDevice = savedPublic),
                         editableCaption = finalCaption,
                         stage = PipelineStage.DOWNLOADED,
                         progressPercent = 100,
                         statusMessage = savedMsg
                     )
                 }
-                showToast(
-                    if (savedPublic) "Đã tải xuống Download/AutoReup & Thư viện!"
-                    else "Đã tải video xong!"
+                reportAction(
+                    message = if (savedPublic) {
+                        "✓ Đã tải xuống & lưu vào Download/AutoReup/${cleanExport.name}"
+                    } else {
+                        "✕ Tải xong bản tạm trong app nhưng lưu vào Download thất bại"
+                    },
+                    isError = !savedPublic
                 )
                 return@launch
             }
@@ -375,10 +405,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 stage = PipelineStage.READY,
                 progressPercent = 100,
                 processedVideo = processed,
-                statusMessage = "Bước 4/4: Video sạch & Caption đã vào Clipboard!"
+                statusMessage = "Bước 4/4: Xử lý xong (chưa lưu ra máy — chỉ để đăng)!"
             )
         }
-        showToast("Đã xử lý xong & copy tiêu đề + hashtag!")
+        reportAction("✓ Đã xử lý xong & copy tiêu đề! Chưa lưu ra máy — chọn nền tảng để đăng.")
     }
 
     fun publishTo(target: PublishTarget) {
@@ -390,13 +420,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             caption = caption,
             target = target
         )
-        showToast(outcome.message)
+        val isError = outcome.message.contains("Không mở được", ignoreCase = true)
+        reportAction(outcome.message, isError = isError)
     }
 
     fun copyCaptionNow() {
         val caption = _uiState.value.editableCaption
+        if (caption.isBlank()) {
+            reportAction("Tiêu đề đang trống, chưa có nội dung để copy", isError = true)
+            return
+        }
         publisher.copyCaptionToClipboard(caption)
-        showToast("Đã copy tiêu đề + hashtag vào Clipboard!")
+        reportAction("✓ Đã copy tiêu đề + hashtag vào Clipboard!")
     }
 
     fun downloadCurrentVideoToDevice() {
@@ -411,7 +446,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun saveVideoPathToDeviceDownloads(filePath: String) {
         val sourceFile = File(filePath)
         if (!sourceFile.exists()) {
-            showToast("File video không còn tồn tại trên máy")
+            reportAction("File video không còn tồn tại trong bộ nhớ đệm", isError = true)
             return
         }
         viewModelScope.launch {
@@ -419,13 +454,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 MediaStorageHelper.saveCopyToPublicDownloads(
                     context = app,
                     sourceFile = sourceFile,
-                    alsoSaveGallery = false
+                    alsoSaveGallery = true
                 )
             }
             if (saved) {
-                showToast("Đã tải xuống: Download/AutoReup/${sourceFile.name}")
+                _uiState.update { state ->
+                    val current = state.processedVideo
+                    if (current != null && current.localFilePath == filePath) {
+                        state.copy(processedVideo = current.copy(savedToDevice = true))
+                    } else {
+                        state
+                    }
+                }
+                reportAction("✓ Đã tải xuống & lưu về máy: Download/AutoReup/${sourceFile.name}")
             } else {
-                showToast("Không lưu được trực tiếp, hãy thử nút Chia sẻ")
+                reportAction("✕ Lưu về máy thất bại — kiểm tra quyền bộ nhớ hoặc thử Share khác", isError = true)
             }
         }
     }
@@ -433,7 +476,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun loadFromHistory(item: ProcessedHistoryItem) {
         val file = File(item.outputFilePath)
         if (!file.exists()) {
-            showToast("File video không còn tồn tại trên máy")
+            reportAction("File video không còn tồn tại trong bộ nhớ đệm", isError = true)
             return
         }
         viewModelScope.launch {
@@ -451,7 +494,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 height = height,
                 fileSizeBytes = file.length(),
                 finalCaption = item.finalCaption,
-                isProcessed = isProcessed
+                isProcessed = isProcessed,
+                savedToDevice = false
             )
             publisher.copyCaptionToClipboard(item.finalCaption)
             _uiState.update {
@@ -465,57 +509,108 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     statusMessage = "Đã mở lại video từ lịch sử & copy caption!"
                 )
             }
+            reportAction("✓ Đã mở lại video từ lịch sử & copy caption!")
         }
     }
 
     fun deleteHistoryItem(id: String) {
         viewModelScope.launch {
-            settingsRepo.removeHistoryItem(id)
+            runCatching { settingsRepo.removeHistoryItem(id) }
+                .onSuccess { reportAction("✓ Đã xóa video khỏi lịch sử") }
+                .onFailure { reportAction("✕ Xóa video khỏi lịch sử thất bại", isError = true) }
         }
     }
 
     fun updateAntiDup(config: AntiDupConfig) {
-        viewModelScope.launch { settingsRepo.updateAntiDup(config) }
+        viewModelScope.launch {
+            runCatching { settingsRepo.updateAntiDup(config) }
+                .onSuccess {
+                    val detail = if (config.enabled) {
+                        String.format(Locale.US, "%.2fx • Zoom %d%%", config.speedMultiplier, config.zoomPercent.toInt())
+                    } else {
+                        "Đang tắt"
+                    }
+                    reportAction("✓ Đã lưu Lách thuật toán ($detail)")
+                }
+                .onFailure { err ->
+                    reportAction("✕ Lưu Lách thuật toán thất bại: ${err.message}", isError = true)
+                }
+        }
     }
 
     fun updateBrand(config: BrandConfig) {
-        viewModelScope.launch { settingsRepo.updateBrand(config) }
+        viewModelScope.launch {
+            runCatching { settingsRepo.updateBrand(config) }
+                .onSuccess {
+                    val summary = when (config.mode) {
+                        com.locstudio.autoreup.data.model.WatermarkMode.OFF -> "Đang tắt đóng nhãn"
+                        com.locstudio.autoreup.data.model.WatermarkMode.TEXT ->
+                            "${config.style.label} (${config.channelName.ifBlank { "Chưa nhập chữ" }})"
+                        com.locstudio.autoreup.data.model.WatermarkMode.LOGO -> "Logo PNG"
+                        com.locstudio.autoreup.data.model.WatermarkMode.BOTH ->
+                            "Logo + ${config.style.label}"
+                    }
+                    reportAction("✓ Đã lưu Thương hiệu: $summary")
+                }
+                .onFailure { err ->
+                    reportAction("✕ Lưu Thương hiệu thất bại: ${err.message}", isError = true)
+                }
+        }
     }
 
     fun importBrandLogo(uri: Uri) {
         viewModelScope.launch {
             settingsRepo.importLogoFromUri(uri).onSuccess { path ->
                 val currentBrand = _uiState.value.settings.brand
-                settingsRepo.updateBrand(
-                    currentBrand.copy(
-                        logoPath = path,
-                        mode = if (currentBrand.mode == com.locstudio.autoreup.data.model.WatermarkMode.OFF) {
-                            com.locstudio.autoreup.data.model.WatermarkMode.LOGO
-                        } else {
-                            currentBrand.mode
-                        }
+                runCatching {
+                    settingsRepo.updateBrand(
+                        currentBrand.copy(
+                            logoPath = path,
+                            mode = if (currentBrand.mode == com.locstudio.autoreup.data.model.WatermarkMode.OFF) {
+                                com.locstudio.autoreup.data.model.WatermarkMode.LOGO
+                            } else {
+                                currentBrand.mode
+                            }
+                        )
                     )
-                )
-                showToast("Đã lưu logo PNG của kênh!")
+                }.onSuccess {
+                    reportAction("✓ Đã lưu logo PNG của kênh!")
+                }.onFailure { err ->
+                    reportAction("✕ Lưu logo PNG thất bại: ${err.message}", isError = true)
+                }
             }.onFailure { err ->
-                showToast(err.message ?: "Không tải được ảnh PNG")
+                reportAction("✕ ${err.message ?: "Không tải được ảnh PNG"}", isError = true)
             }
         }
     }
 
     fun updateCaptionConfig(config: CaptionConfig) {
         viewModelScope.launch {
-            settingsRepo.updateCaption(config)
-            val downloaded = _uiState.value.downloadedVideo
-            if (downloaded != null) {
-                val updatedCaption = CaptionProcessor.buildFinalCaption(downloaded.originalTitle, config)
-                _uiState.update { it.copy(editableCaption = updatedCaption) }
-            }
+            runCatching { settingsRepo.updateCaption(config) }
+                .onSuccess {
+                    val downloaded = _uiState.value.downloadedVideo
+                    if (downloaded != null) {
+                        val updatedCaption = CaptionProcessor.buildFinalCaption(downloaded.originalTitle, config)
+                        _uiState.update { it.copy(editableCaption = updatedCaption) }
+                    }
+                    reportAction("✓ Đã lưu cấu hình Tiêu đề & Hashtag!")
+                }
+                .onFailure { err ->
+                    reportAction("✕ Lưu Tiêu đề & Hashtag thất bại: ${err.message}", isError = true)
+                }
         }
     }
 
     fun setAutoRunOnShare(enabled: Boolean) {
-        viewModelScope.launch { settingsRepo.setAutoRunOnShare(enabled) }
+        viewModelScope.launch {
+            runCatching { settingsRepo.setAutoRunOnShare(enabled) }
+                .onSuccess {
+                    reportAction("✓ Đã ${if (enabled) "bật" else "tắt"} tự chạy khi Share từ TikTok")
+                }
+                .onFailure { err ->
+                    reportAction("✕ Lưu cài đặt Share thất bại: ${err.message}", isError = true)
+                }
+        }
     }
 
     fun saveAndCheckUpdateRepo(repoSlug: String) {
@@ -675,7 +770,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(toastMessage = null) }
     }
 
+    fun dismissActionBanner() {
+        _uiState.update { it.copy(actionBanner = null) }
+    }
+
     private fun showToast(msg: String) {
         _uiState.update { it.copy(toastMessage = msg) }
+    }
+
+    private fun reportAction(message: String, isError: Boolean = false) {
+        val nextId = ++feedbackSeq
+        _uiState.update {
+            it.copy(
+                toastMessage = message,
+                actionBanner = ActionFeedback(
+                    id = nextId,
+                    message = message,
+                    isError = isError
+                )
+            )
+        }
     }
 }
