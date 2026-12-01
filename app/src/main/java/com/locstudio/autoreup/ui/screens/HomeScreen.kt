@@ -10,9 +10,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -406,7 +408,9 @@ fun HomeScreen(viewModel: MainViewModel) {
             }
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Max),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 NeoFeatureTile(
@@ -416,7 +420,9 @@ fun HomeScreen(viewModel: MainViewModel) {
                     cardColor = NeoPalette.LavenderBg,
                     badgeColor = NeoPalette.LavenderAccent,
                     active = antiDup.enabled,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
                     onClick = { activeSheet = ActiveSheet.ANTIDUP }
                 )
                 NeoFeatureTile(
@@ -426,13 +432,17 @@ fun HomeScreen(viewModel: MainViewModel) {
                     cardColor = NeoPalette.PeachBg,
                     badgeColor = NeoPalette.PeachAccent,
                     active = brand.mode != WatermarkMode.OFF,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
                     onClick = { activeSheet = ActiveSheet.BRAND }
                 )
             }
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Max),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 NeoFeatureTile(
@@ -442,7 +452,9 @@ fun HomeScreen(viewModel: MainViewModel) {
                     cardColor = NeoPalette.SkyBg,
                     badgeColor = NeoPalette.SkyAccent,
                     active = caption.stripOldHashtags,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
                     onClick = { activeSheet = ActiveSheet.CAPTION }
                 )
                 NeoFeatureTile(
@@ -452,7 +464,9 @@ fun HomeScreen(viewModel: MainViewModel) {
                     cardColor = NeoPalette.PinkBg,
                     badgeColor = NeoPalette.PinkAccent,
                     active = state.history.isNotEmpty(),
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
                     onClick = { activeSheet = ActiveSheet.HISTORY }
                 )
             }

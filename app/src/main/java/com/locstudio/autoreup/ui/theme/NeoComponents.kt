@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -56,6 +57,7 @@ fun NeoBrutalCard(
     shadowOffset: Dp = 4.dp,
     cornerRadius: Dp = 16.dp,
     contentPadding: PaddingValues = PaddingValues(14.dp),
+    fillHeight: Boolean = false,
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
@@ -93,6 +95,7 @@ fun NeoBrutalCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .then(if (fillHeight) Modifier.fillMaxHeight() else Modifier)
                 .offset(x = pressShift, y = pressShift)
                 .clip(shape)
                 .background(containerColor, shape)
@@ -240,6 +243,7 @@ fun NeoFeatureTile(
         cornerRadius = 16.dp,
         shadowOffset = 4.dp,
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp),
+        fillHeight = true,
         onClick = onClick
     ) {
         NeoStatusCheckBadge(
@@ -270,6 +274,7 @@ fun NeoFeatureTile(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 textAlign = TextAlign.Center,
+                minLines = 2,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
