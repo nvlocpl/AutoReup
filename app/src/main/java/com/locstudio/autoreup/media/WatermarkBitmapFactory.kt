@@ -258,10 +258,12 @@ object WatermarkBitmapFactory {
         val padBottom = if (style == WatermarkStyle.NEO_PILL) mainSizePx * 0.30f else mainSizePx * 0.32f
 
         val contentWidth = maxOf(mainWidth, subWidth)
-        val bitmapWidth = ceil(contentWidth + padH * 2f).toInt().coerceAtLeast(72)
-        val bitmapHeight = ceil(padTop + mainTextHeight + lineGap + subTextHeight + padBottom)
+        val rawBitmapW = ceil(contentWidth + padH * 2f).toInt().coerceAtLeast(72)
+        val rawBitmapH = ceil(padTop + mainTextHeight + lineGap + subTextHeight + padBottom)
             .toInt()
             .coerceAtLeast(44)
+        val bitmapWidth = if (rawBitmapW % 2 == 0) rawBitmapW else rawBitmapW + 1
+        val bitmapHeight = if (rawBitmapH % 2 == 0) rawBitmapH else rawBitmapH + 1
 
         val output = Bitmap.createBitmap(bitmapWidth, bitmapHeight, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(output)
@@ -657,6 +659,10 @@ object WatermarkBitmapFactory {
         val canvas = Canvas(output)
         canvas.drawBitmap(scaledLogo, 0f, (bitmapHeight - logoHeightPx) / 2f, null)
         canvas.drawBitmap(textBadge, (logoWidthPx + gap).toFloat(), (bitmapHeight - textBadge.height) / 2f, null)
-        return output
+        return if (output.width > maxAllowedWidth && maxAllowedWidth > 80) {
+            scaleBitmapToWidth(output, maxAllowedWidth)
+        } else {
+            output
+        }
     }
 }

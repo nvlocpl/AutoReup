@@ -1,7 +1,11 @@
 package com.locstudio.autoreup.media
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.net.Uri
+import android.os.Build
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.Effect
@@ -18,7 +22,9 @@ import androidx.media3.effect.Presentation
 import androidx.media3.effect.StaticOverlaySettings
 import androidx.media3.effect.TextureOverlay
 import androidx.media3.transformer.Composition
+import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
@@ -59,69 +65,76 @@ class VideoProcessor(private val context: Context) {
         val inputFile = File(inputFilePath)
         require(inputFile.exists()) { "Không tìm thấy video gốc để xử lý" }
 
-        val (targetWidth, targetHeight) = MediaStorageHelper.readEffectiveDimensions(inputFile)
-        val exportDir = MediaStorageHelper.getExportDir(context)
+        val (targetWidth, targetHeight) = withContext(Dispatchers.IO) {
+            MediaStorageHelper.readEffectiveDimensions(inputFile)
+        }
+        val hasAudio = withContext(Dispatchers.IO) {
+            hasAudioTrack(inputFile)
+        }
+        val exportDir = withContext(Dispatchers.IO) {
+            MediaStorageHelper.getExportDir(context)
+        }
         val outputFile = File(exportDir, "reup_${System.currentTimeMillis()}.mp4")
         if (outputFile.exists()) outputFile.delete()
 
-        val videoEffects = buildList<Effect> {
-            if (antiDup.enabled) {
-                if (antiDup.zoomPercent > 100.1f) {
-                    val half = VideoMath.computeZoomHalfExtent(antiDup.zoomPercent)
-                    add(Crop(-half, half, -half, half))
-                    add(
-                        Presentation.createForWidthAndHeight(
-                            targetWidth,
-                            targetHeight,
-                            Presentation.LAYOUT_SCALE_TO_FIT
-                        )
-                    )
+        val safeWatermark = withContext(Dispatchers.Default) {
+            val rawWatermark = WatermarkBitmapFactory.createWatermarkBitmap(brand, targetWidth, context)
+            rawWatermark?.let { bmp ->
+                if (bmp.config != Bitmap.Config.ARGB_8888 || bmp.isMutable) {
+                    bmp.copy(Bitmap.Config.ARGB_8888, false)
+                } else {
+                    bmp
                 }
-
-                if (abs(antiDup.brightnessBoost) > 0.2f || abs(antiDup.saturationBoost) > 0.2f) {
-                    add(
-                        HslAdjustment.Builder()
-                            .adjustLightness(antiDup.brightnessBoost.coerceIn(-40f, 40f))
-                            .adjustSaturation(antiDup.saturationBoost.coerceIn(-40f, 40f))
-                            .build()
-                    )
-                }
-
-                if (abs(antiDup.contrastBoost) > 0.005f) {
-                    add(Contrast(antiDup.contrastBoost.coerceIn(-0.8f, 0.8f)))
-                }
-            }
-
-            val watermarkBitmap = WatermarkBitmapFactory.createWatermarkBitmap(brand, targetWidth, context)
-            if (watermarkBitmap != null) {
-                val alpha = (brand.opacityPercent.coerceIn(10, 100) / 100f)
-                val overlaySettings = StaticOverlaySettings.Builder()
-                    .setAlphaScale(alpha)
-                    .setOverlayFrameAnchor(brand.position.overlayAnchorX, brand.position.overlayAnchorY)
-                    .setBackgroundFrameAnchor(brand.position.bgAnchorX, brand.position.bgAnchorY)
-                    .build()
-                val overlay = BitmapOverlay.createStaticBitmapOverlay(watermarkBitmap, overlaySettings)
-                add(OverlayEffect(listOf<TextureOverlay>(overlay)))
             }
         }
 
-        val mediaItem = MediaItem.fromUri(Uri.fromFile(inputFile))
-        val editedBuilder = EditedMediaItem.Builder(mediaItem)
-            .setEffects(Effects(emptyList(), videoEffects))
-
-        if (antiDup.enabled && abs(antiDup.speedMultiplier - 1.0f) > 0.002f) {
-            val targetSpeed = antiDup.speedMultiplier.coerceIn(0.8f, 1.5f)
-            editedBuilder.setSpeed(object : SpeedProvider {
-                override fun getSpeed(presentationTimeUs: Long): Float = targetSpeed
-                override fun getNextSpeedChangeTimeUs(timeUs: Long): Long = C.TIME_UNSET
-            })
+        val preferredHdrMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL
+        } else {
+            Composition.HDR_MODE_EXPERIMENTAL_FORCE_INTERPRET_HDR_AS_SDR
         }
 
-        val editedMediaItem = editedBuilder.build()
+        val primaryComposition = buildComposition(
+            inputFile = inputFile,
+            targetWidth = targetWidth,
+            targetHeight = targetHeight,
+            hasAudio = hasAudio,
+            antiDup = antiDup,
+            brand = brand,
+            watermarkBitmap = safeWatermark,
+            includeAntiDupShaders = true,
+            hdrMode = preferredHdrMode
+        )
 
-        // Media3 Transformer must run on Main Looper
-        withContext(Dispatchers.Main) {
-            runTransformerOnMain(editedMediaItem, outputFile, onProgress)
+        val primaryResult = runCatching {
+            withContext(Dispatchers.Main) {
+                runTransformerOnMain(primaryComposition, outputFile, onProgress)
+            }
+        }
+
+        if (primaryResult.isFailure) {
+            val primaryError = primaryResult.exceptionOrNull()
+            if (primaryError is CancellationException) throw primaryError
+
+            // Fallback pass: force SDR interpretation & simplify multi-shader chain while preserving
+            // the brand watermark overlay so devices with strict GL drivers or HDR videos succeed.
+            if (outputFile.exists()) outputFile.delete()
+            onProgress(5)
+
+            val compatComposition = buildComposition(
+                inputFile = inputFile,
+                targetWidth = targetWidth,
+                targetHeight = targetHeight,
+                hasAudio = hasAudio,
+                antiDup = antiDup,
+                brand = brand,
+                watermarkBitmap = safeWatermark,
+                includeAntiDupShaders = false,
+                hdrMode = Composition.HDR_MODE_EXPERIMENTAL_FORCE_INTERPRET_HDR_AS_SDR
+            )
+            withContext(Dispatchers.Main) {
+                runTransformerOnMain(compatComposition, outputFile, onProgress)
+            }
         }
 
         withContext(Dispatchers.IO) {
@@ -139,16 +152,125 @@ class VideoProcessor(private val context: Context) {
     }.onFailure { if (it is CancellationException) throw it }
 
     @OptIn(UnstableApi::class)
+    private fun buildComposition(
+        inputFile: File,
+        targetWidth: Int,
+        targetHeight: Int,
+        hasAudio: Boolean,
+        antiDup: AntiDupConfig,
+        brand: BrandConfig,
+        watermarkBitmap: Bitmap?,
+        includeAntiDupShaders: Boolean,
+        hdrMode: Int
+    ): Composition {
+        val videoEffects = buildList<Effect> {
+            var hasPresentation = false
+            if (includeAntiDupShaders && antiDup.enabled) {
+                if (antiDup.zoomPercent > 100.1f) {
+                    val half = VideoMath.computeZoomHalfExtent(antiDup.zoomPercent)
+                    add(Crop(-half, half, -half, half))
+                    add(
+                        Presentation.createForWidthAndHeight(
+                            targetWidth,
+                            targetHeight,
+                            Presentation.LAYOUT_SCALE_TO_FIT
+                        )
+                    )
+                    hasPresentation = true
+                }
+
+                if (abs(antiDup.brightnessBoost) > 0.2f || abs(antiDup.saturationBoost) > 0.2f) {
+                    add(
+                        HslAdjustment.Builder()
+                            .adjustLightness(antiDup.brightnessBoost.coerceIn(-40f, 40f))
+                            .adjustSaturation(antiDup.saturationBoost.coerceIn(-40f, 40f))
+                            .build()
+                    )
+                }
+
+                if (abs(antiDup.contrastBoost) > 0.005f) {
+                    add(Contrast(antiDup.contrastBoost.coerceIn(-0.8f, 0.8f)))
+                }
+            }
+
+            if (watermarkBitmap != null) {
+                if (!hasPresentation) {
+                    add(
+                        Presentation.createForWidthAndHeight(
+                            targetWidth,
+                            targetHeight,
+                            Presentation.LAYOUT_SCALE_TO_FIT
+                        )
+                    )
+                }
+                val alpha = (brand.opacityPercent.coerceIn(10, 100) / 100f)
+                val overlaySettings = StaticOverlaySettings.Builder()
+                    .setAlphaScale(alpha)
+                    .setOverlayFrameAnchor(brand.position.overlayAnchorX, brand.position.overlayAnchorY)
+                    .setBackgroundFrameAnchor(brand.position.bgAnchorX, brand.position.bgAnchorY)
+                    .build()
+                val overlay = BitmapOverlay.createStaticBitmapOverlay(watermarkBitmap, overlaySettings)
+                add(OverlayEffect(listOf<TextureOverlay>(overlay)))
+            }
+        }
+
+        val mediaItem = MediaItem.fromUri(Uri.fromFile(inputFile))
+        val editedBuilder = EditedMediaItem.Builder(mediaItem)
+            .setEffects(Effects(emptyList(), videoEffects))
+
+        if (includeAntiDupShaders && hasAudio && antiDup.enabled && abs(antiDup.speedMultiplier - 1.0f) > 0.002f) {
+            val targetSpeed = antiDup.speedMultiplier.coerceIn(0.8f, 1.5f)
+            editedBuilder.setSpeed(object : SpeedProvider {
+                override fun getSpeed(presentationTimeUs: Long): Float = targetSpeed
+                override fun getNextSpeedChangeTimeUs(timeUs: Long): Long = C.TIME_UNSET
+            })
+        }
+
+        val trackTypes = if (hasAudio) {
+            setOf(C.TRACK_TYPE_VIDEO, C.TRACK_TYPE_AUDIO)
+        } else {
+            setOf(C.TRACK_TYPE_VIDEO)
+        }
+
+        val sequence = EditedMediaItemSequence.Builder(trackTypes)
+            .addItem(editedBuilder.build())
+            .build()
+
+        return Composition.Builder(sequence)
+            .setHdrMode(hdrMode)
+            .build()
+    }
+
+    private fun hasAudioTrack(file: File): Boolean {
+        val extractor = MediaExtractor()
+        return try {
+            extractor.setDataSource(file.absolutePath)
+            (0 until extractor.trackCount).any { i ->
+                extractor.getTrackFormat(i).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
+            }
+        } catch (_: Exception) {
+            true
+        } finally {
+            runCatching { extractor.release() }
+        }
+    }
+
+    @OptIn(UnstableApi::class)
     private suspend fun runTransformerOnMain(
-        editedMediaItem: EditedMediaItem,
+        composition: Composition,
         outputFile: File,
         onProgress: (Int) -> Unit
     ) = suspendCancellableCoroutine<Unit> { continuation ->
         val progressScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
+        val encoderFactory = DefaultEncoderFactory.Builder(context)
+            .setEnableFallback(true)
+            .build()
+
         val transformer = Transformer.Builder(context)
             .setVideoMimeType(MimeTypes.VIDEO_H264)
             .setAudioMimeType(MimeTypes.AUDIO_AAC)
+            .setEncoderFactory(encoderFactory)
             .addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                     progressScope.cancel()
@@ -165,10 +287,16 @@ class VideoProcessor(private val context: Context) {
                 ) {
                     progressScope.cancel()
                     if (continuation.isActive) {
+                        val rootMsg = generateSequence<Throwable>(exportException) { it.cause }
+                            .mapNotNull { it.message?.takeIf(String::isNotBlank) }
+                            .lastOrNull()
+                        val detail = listOfNotNull(exportException.errorCodeName, rootMsg)
+                            .distinct()
+                            .joinToString(" • ")
                         continuation.resumeWith(
                             Result.failure(
                                 IllegalStateException(
-                                    "Lỗi render video: ${exportException.localizedMessage ?: exportException.errorCodeName}",
+                                    "Lỗi render video ($detail)",
                                     exportException
                                 )
                             )
@@ -178,7 +306,7 @@ class VideoProcessor(private val context: Context) {
             })
             .build()
 
-        transformer.start(editedMediaItem, outputFile.absolutePath)
+        transformer.start(composition, outputFile.absolutePath)
 
         val holder = ProgressHolder()
         progressScope.launch {

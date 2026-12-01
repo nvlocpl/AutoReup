@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoFixHigh
@@ -323,7 +324,7 @@ fun HomeScreen(viewModel: MainViewModel) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
@@ -351,10 +352,12 @@ fun HomeScreen(viewModel: MainViewModel) {
                             )
                         }
                         if (state.stage == PipelineStage.ERROR && !state.errorMessage.isNullOrBlank()) {
-                            Text(
-                                text = state.errorMessage.orEmpty(),
-                                style = MaterialTheme.typography.bodySmall.copy(color = NeoPalette.DangerRed)
-                            )
+                            SelectionContainer {
+                                Text(
+                                    text = state.errorMessage.orEmpty(),
+                                    style = MaterialTheme.typography.bodySmall.copy(color = NeoPalette.DangerRed)
+                                )
+                            }
                             NeoBrutalButton(
                                 text = "Thử chạy lại",
                                 icon = Icons.Rounded.Refresh,
