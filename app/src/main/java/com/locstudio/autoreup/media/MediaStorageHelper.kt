@@ -48,23 +48,84 @@ object MediaStorageHelper {
     }
 
     fun saveCopyToPublicGallery(context: Context, sourceFile: File): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
+        return insertVideoToMediaStore(
+            context = context,
+            sourceFile = sourceFile,
+            relativeDir = "${Environment.DIRECTORY_MOVIES}/AutoReup",
+            useDownloadsCollection = false
+        )
+    }
+
+    /**
+     * Saves a copy of [sourceFile] into the public Download/AutoReup directory so users can see it
+     * immediately inside Android's Files / Downloads app (and optionally Movies/AutoReup).
+     */
+    fun saveCopyToPublicDownloads(
+        context: Context,
+        sourceFile: File,
+        alsoSaveGallery: Boolean = false
+    ): Boolean {
+        if (!sourceFile.exists()) return false
+        val savedToDownloads = insertVideoToMediaStore(
+            context = context,
+            sourceFile = sourceFile,
+            relativeDir = "${Environment.DIRECTORY_DOWNLOADS}/AutoReup",
+            useDownloadsCollection = true
+        )
+        if (alsoSaveGallery) {
+            saveCopyToPublicGallery(context, sourceFile)
+        }
+        return savedToDownloads
+    }
+
+    private fun insertVideoToMediaStore(
+        context: Context,
+        sourceFile: File,
+        relativeDir: String,
+        useDownloadsCollection: Boolean
+    ): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            return runCatching {
+                @Suppress("DEPRECATION")
+                val baseDir = Environment.getExternalStoragePublicDirectory(
+                    if (useDownloadsCollection) Environment.DIRECTORY_DOWNLOADS else Environment.DIRECTORY_MOVIES
+                )
+                val targetDir = File(baseDir, "AutoReup").apply { mkdirs() }
+                val destFile = File(targetDir, sourceFile.name)
+                FileInputStream(sourceFile).use { input ->
+                    FileOutputStream(destFile).use { output ->
+                        input.copyTo(output)
+                    }
+                }
+                true
+            }.getOrDefault(false)
+        }
+
         return runCatching {
             val resolver = context.contentResolver
-            val values = ContentValues().apply {
-                put(MediaStore.Video.Media.DISPLAY_NAME, sourceFile.name)
-                put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
-                put(MediaStore.Video.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/AutoReup")
-                put(MediaStore.Video.Media.IS_PENDING, 1)
+            val collectionUri = if (useDownloadsCollection) {
+                MediaStore.Downloads.EXTERNAL_CONTENT_URI
+            } else {
+                MediaStore.Video.Media.EXTERNAL_CONTENT_URI
             }
-            val itemUri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) ?: return false
-            resolver.openOutputStream(itemUri)?.use { out ->
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, sourceFile.name)
+                put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
+                put(MediaStore.MediaColumns.RELATIVE_PATH, relativeDir)
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+            val itemUri = resolver.insert(collectionUri, values) ?: return false
+            val stream = resolver.openOutputStream(itemUri) ?: run {
+                resolver.delete(itemUri, null, null)
+                return false
+            }
+            stream.use { out ->
                 FileInputStream(sourceFile).use { input ->
                     input.copyTo(out)
                 }
             }
             values.clear()
-            values.put(MediaStore.Video.Media.IS_PENDING, 0)
+            values.put(MediaStore.MediaColumns.IS_PENDING, 0)
             resolver.update(itemUri, values, null, null)
             true
         }.getOrDefault(false)

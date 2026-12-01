@@ -157,6 +157,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun downloadOnly() = startPipeline(downloadOnly = true)
 
+    fun downloadFromUrl(rawUrl: String) {
+        _uiState.update { it.copy(urlInput = rawUrl.trim(), errorMessage = null) }
+        startPipeline(downloadOnly = true)
+    }
+
     fun runFullPipeline() = startPipeline(downloadOnly = false)
 
     fun retryLastAction() = startPipeline(downloadOnly = _uiState.value.lastWasDownloadOnly)
@@ -210,11 +215,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             )
 
             if (downloadOnly) {
-                val cleanExport = withContext(Dispatchers.IO) {
+                val (cleanExport, savedPublic) = withContext(Dispatchers.IO) {
                     val rawFile = File(downloaded.localFilePath)
                     val copied = MediaStorageHelper.copyToExportFile(app, rawFile, "clean")
-                    MediaStorageHelper.saveCopyToPublicGallery(app, copied)
-                    copied
+                    val saved = MediaStorageHelper.saveCopyToPublicDownloads(
+                        context = app,
+                        sourceFile = copied,
+                        alsoSaveGallery = true
+                    )
+                    copied to saved
                 }
                 val (width, height) = withContext(Dispatchers.IO) {
                     MediaStorageHelper.readEffectiveDimensions(cleanExport)
@@ -243,6 +252,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 )
 
+                val savedMsg = if (savedPublic) {
+                    "Đã tải sạch & lưu vào Download/AutoReup (${cleanExport.name})!"
+                } else {
+                    "Đã tải xong bản sạch trong app — bấm Chia sẻ hoặc Tải xuống để xuất file!"
+                }
                 _uiState.update {
                     it.copy(
                         downloadedVideo = downloaded,
@@ -250,10 +264,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         editableCaption = finalCaption,
                         stage = PipelineStage.DOWNLOADED,
                         progressPercent = 100,
-                        statusMessage = "Đã tải sạch bản gốc (không lách/logo) & lưu Movies/AutoReup!"
+                        statusMessage = savedMsg
                     )
                 }
-                showToast("Đã tải sạch video không logo & lưu vào máy!")
+                showToast(
+                    if (savedPublic) "Đã tải xuống Download/AutoReup & Thư viện!"
+                    else "Đã tải video xong!"
+                )
                 return@launch
             }
 
@@ -380,6 +397,37 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val caption = _uiState.value.editableCaption
         publisher.copyCaptionToClipboard(caption)
         showToast("Đã copy tiêu đề + hashtag vào Clipboard!")
+    }
+
+    fun downloadCurrentVideoToDevice() {
+        val path = _uiState.value.processedVideo?.localFilePath ?: return
+        saveVideoPathToDeviceDownloads(path)
+    }
+
+    fun downloadHistoryItemToDevice(item: ProcessedHistoryItem) {
+        saveVideoPathToDeviceDownloads(item.outputFilePath)
+    }
+
+    private fun saveVideoPathToDeviceDownloads(filePath: String) {
+        val sourceFile = File(filePath)
+        if (!sourceFile.exists()) {
+            showToast("File video không còn tồn tại trên máy")
+            return
+        }
+        viewModelScope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                MediaStorageHelper.saveCopyToPublicDownloads(
+                    context = app,
+                    sourceFile = sourceFile,
+                    alsoSaveGallery = false
+                )
+            }
+            if (saved) {
+                showToast("Đã tải xuống: Download/AutoReup/${sourceFile.name}")
+            } else {
+                showToast("Không lưu được trực tiếp, hãy thử nút Chia sẻ")
+            }
+        }
     }
 
     fun loadFromHistory(item: ProcessedHistoryItem) {

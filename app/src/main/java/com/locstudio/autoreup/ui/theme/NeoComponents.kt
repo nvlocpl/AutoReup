@@ -120,7 +120,8 @@ fun NeoBrutalButton(
     icon: ImageVector? = null,
     enabled: Boolean = true,
     shadowOffset: Dp = 4.dp,
-    cornerRadius: Dp = 14.dp
+    cornerRadius: Dp = 14.dp,
+    fillHeight: Boolean = false
 ) {
     val effectiveBg = if (enabled) containerColor else NeoPalette.SoftGray
     val effectiveContent = if (enabled) contentColor else Color(0xFF9CA3AF)
@@ -130,11 +131,14 @@ fun NeoBrutalButton(
         containerColor = effectiveBg,
         shadowOffset = if (enabled) shadowOffset else 2.dp,
         cornerRadius = cornerRadius,
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 11.dp),
+        fillHeight = fillHeight,
         onClick = if (enabled) onClick else null
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.Center),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -143,14 +147,19 @@ fun NeoBrutalButton(
                     imageVector = icon,
                     contentDescription = null,
                     tint = effectiveContent,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(17.dp)
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(6.dp))
             }
             Text(
                 text = text,
-                style = MaterialTheme.typography.labelLarge.copy(color = effectiveContent),
-                maxLines = 1,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    color = effectiveContent,
+                    fontSize = 13.5.sp,
+                    lineHeight = 17.sp
+                ),
+                textAlign = TextAlign.Center,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -253,7 +262,7 @@ fun NeoFeatureTile(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 4.dp),
+                .padding(top = 6.dp, start = 2.dp, end = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             NeoIconBadge(
@@ -264,18 +273,24 @@ fun NeoFeatureTile(
             Spacer(modifier = Modifier.height(10.dp))
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontSize = 14.sp,
+                    lineHeight = 18.sp
+                ),
                 textAlign = TextAlign.Center,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(modifier = Modifier.height(3.dp))
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontSize = 11.5.sp,
+                    lineHeight = 15.sp
+                ),
                 textAlign = TextAlign.Center,
                 minLines = 2,
-                maxLines = 2,
+                maxLines = 3,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -297,7 +312,12 @@ fun NeoSectionHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Icon(
                 imageVector = Icons.Rounded.PlayArrow,
                 contentDescription = null,
@@ -310,7 +330,9 @@ fun NeoSectionHeader(
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 15.sp
-                )
+                ),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         }
         if (trailing != null) {

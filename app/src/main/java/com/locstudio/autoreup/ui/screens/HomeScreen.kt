@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -82,7 +83,7 @@ import java.io.File
 import java.util.Locale
 
 private enum class ActiveSheet {
-    NONE, ANTIDUP, BRAND, CAPTION, HISTORY, SETTINGS
+    NONE, DOWNLOAD, ANTIDUP, BRAND, CAPTION, HISTORY, SETTINGS
 }
 
 @Composable
@@ -146,7 +147,7 @@ fun HomeScreen(viewModel: MainViewModel) {
             // Top Brand Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
@@ -155,8 +156,10 @@ fun HomeScreen(viewModel: MainViewModel) {
                         style = MaterialTheme.typography.headlineMedium
                     )
                     Text(
-                        text = "Tải sạch • Lách 1.03x • Thương hiệu • Share",
-                        style = MaterialTheme.typography.bodySmall
+                        text = "Tải xuống • Lách • Thương hiệu • Share",
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
@@ -184,7 +187,8 @@ fun HomeScreen(viewModel: MainViewModel) {
                         )
                         Text(
                             text = if (hasUpdate) "Cài đặt • Mới" else "Cài đặt",
-                            style = MaterialTheme.typography.labelSmall
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1
                         )
                     }
                 }
@@ -273,21 +277,32 @@ fun HomeScreen(viewModel: MainViewModel) {
                         )
                     )
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                         NeoBrutalButton(
-                            text = "Chỉ tải sạch",
+                            text = "Tải xuống",
                             icon = Icons.Rounded.Download,
                             containerColor = NeoPalette.SkyBg,
-                            enabled = !isBusy && state.urlInput.isNotBlank(),
-                            modifier = Modifier.weight(1f),
+                            enabled = !isBusy,
+                            fillHeight = true,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
                             onClick = viewModel::downloadOnly
                         )
                         NeoBrutalButton(
                             text = if (isBusy) "Đang chạy..." else "Chạy 4 bước",
                             icon = Icons.Rounded.Bolt,
                             containerColor = NeoPalette.MintBg,
-                            enabled = !isBusy && state.urlInput.isNotBlank(),
-                            modifier = Modifier.weight(1.1f),
+                            enabled = !isBusy,
+                            fillHeight = true,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
                             onClick = viewModel::runFullPipeline
                         )
                     }
@@ -365,6 +380,7 @@ fun HomeScreen(viewModel: MainViewModel) {
                         canReprocess = state.downloadedVideo != null,
                         onCaptionChange = viewModel::onCaptionChanged,
                         onCopyCaption = viewModel::copyCaptionNow,
+                        onDownloadToDevice = viewModel::downloadCurrentVideoToDevice,
                         onPublish = viewModel::publishTo,
                         onReprocess = viewModel::reprocessCurrentVideo,
                         onReset = viewModel::clearInput
@@ -471,12 +487,66 @@ fun HomeScreen(viewModel: MainViewModel) {
                 )
             }
 
+            // Dedicated Download entry card so users always find "Tải xuống" easily
+            val downloadableCount = remember(state.history) {
+                state.history.count { File(it.outputFilePath).exists() }
+            }
+            NeoBrutalCard(
+                containerColor = NeoPalette.SkyBg,
+                cornerRadius = 16.dp,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 13.dp),
+                onClick = { activeSheet = ActiveSheet.DOWNLOAD }
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    NeoIconBadge(
+                        icon = Icons.Rounded.Download,
+                        badgeColor = NeoPalette.SkyAccent,
+                        size = 40.dp
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Tải xuống",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            text = if (state.processedVideo != null) {
+                                "Lưu video hiện tại vào Download/AutoReup hoặc tải link mới"
+                            } else {
+                                "Tải video không logo vào thư mục Download trên máy"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    NeoTagChip(
+                        text = if (downloadableCount > 0) "$downloadableCount video" else "Mở tải xuống",
+                        backgroundColor = NeoPalette.White
+                    )
+                }
+            }
+
             Spacer(modifier = Modifier.height(10.dp))
         }
     }
 
     when (activeSheet) {
         ActiveSheet.NONE -> Unit
+        ActiveSheet.DOWNLOAD -> DownloadSheet(
+            initialUrl = state.urlInput,
+            currentProcessed = state.processedVideo,
+            historyItems = state.history,
+            isBusy = isBusy,
+            onDownloadFromUrl = viewModel::downloadFromUrl,
+            onDownloadCurrent = viewModel::downloadCurrentVideoToDevice,
+            onDownloadHistoryItem = viewModel::downloadHistoryItemToDevice,
+            onOpenHistoryItem = viewModel::loadFromHistory,
+            onDismiss = { activeSheet = ActiveSheet.NONE }
+        )
         ActiveSheet.ANTIDUP -> AntiDupSettingsSheet(
             config = state.settings.antiDup,
             onSave = viewModel::updateAntiDup,
@@ -496,6 +566,7 @@ fun HomeScreen(viewModel: MainViewModel) {
         ActiveSheet.HISTORY -> HistorySheet(
             items = state.history,
             onSelect = viewModel::loadFromHistory,
+            onDownload = viewModel::downloadHistoryItemToDevice,
             onDelete = viewModel::deleteHistoryItem,
             onDismiss = { activeSheet = ActiveSheet.NONE }
         )
@@ -520,6 +591,7 @@ private fun ReadyPublishCard(
     canReprocess: Boolean,
     onCaptionChange: (String) -> Unit,
     onCopyCaption: () -> Unit,
+    onDownloadToDevice: () -> Unit,
     onPublish: (PublishTarget) -> Unit,
     onReprocess: () -> Unit,
     onReset: () -> Unit
@@ -538,7 +610,7 @@ private fun ReadyPublishCard(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
@@ -551,19 +623,27 @@ private fun ReadyPublishCard(
                         badgeColor = if (isDownloadOnly) NeoPalette.SkyAccent else NeoPalette.MintAccent,
                         size = 36.dp
                     )
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = if (isDownloadOnly) "Đã tải sạch • Bản gốc" else "Bước 4 • Sẵn sàng xuất bản",
-                            style = MaterialTheme.typography.titleMedium
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "${processed.width}x${processed.height} • $sizeMb • Movies/AutoReup",
-                            style = MaterialTheme.typography.bodySmall
+                            text = "${processed.width}x${processed.height} • $sizeMb • Download/AutoReup",
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
                 if (authorHandle.isNotBlank()) {
-                    NeoTagChip(text = "@$authorHandle", backgroundColor = NeoPalette.White)
+                    NeoTagChip(
+                        text = "@$authorHandle",
+                        backgroundColor = NeoPalette.White,
+                        modifier = Modifier.widthIn(max = 128.dp)
+                    )
                 }
             }
 
@@ -604,37 +684,77 @@ private fun ReadyPublishCard(
                 }
             )
 
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Max),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                NeoBrutalButton(
+                    text = "Tải xuống",
+                    icon = Icons.Rounded.Download,
+                    containerColor = NeoPalette.SkyBg,
+                    fillHeight = true,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    onClick = onDownloadToDevice
+                )
+                NeoBrutalButton(
+                    text = "Share khác",
+                    icon = Icons.Rounded.Share,
+                    containerColor = NeoPalette.White,
+                    fillHeight = true,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    onClick = { onPublish(PublishTarget.SYSTEM_SHARE) }
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Max),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 NeoBrutalButton(
                     text = "Đăng TikTok",
                     icon = Icons.Rounded.PlayCircle,
                     containerColor = NeoPalette.PinkBg,
-                    modifier = Modifier.weight(1f),
+                    fillHeight = true,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
                     onClick = { onPublish(PublishTarget.TIKTOK) }
                 )
                 NeoBrutalButton(
                     text = "Đăng Shorts",
                     icon = Icons.Rounded.VideoLibrary,
                     containerColor = NeoPalette.YellowBg,
-                    modifier = Modifier.weight(1f),
+                    fillHeight = true,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
                     onClick = { onPublish(PublishTarget.YOUTUBE_SHORTS) }
                 )
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                NeoBrutalButton(
-                    text = "Share khác",
-                    icon = Icons.Rounded.Share,
-                    containerColor = NeoPalette.White,
-                    modifier = Modifier.weight(1f),
-                    onClick = { onPublish(PublishTarget.SYSTEM_SHARE) }
-                )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Max),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 if (!isDownloadOnly && canReprocess) {
                     NeoBrutalButton(
                         text = "Render lại",
                         icon = Icons.Rounded.Refresh,
-                        containerColor = NeoPalette.SkyBg,
-                        modifier = Modifier.weight(1f),
+                        containerColor = NeoPalette.LavenderBg,
+                        fillHeight = true,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
                         onClick = onReprocess
                     )
                 }
@@ -642,7 +762,10 @@ private fun ReadyPublishCard(
                     text = "Video mới",
                     icon = Icons.Rounded.Clear,
                     containerColor = NeoPalette.White,
-                    modifier = Modifier.weight(1f),
+                    fillHeight = true,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
                     onClick = onReset
                 )
             }
