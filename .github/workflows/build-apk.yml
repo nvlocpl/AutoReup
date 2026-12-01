@@ -1,0 +1,86 @@
+name: Build & Release Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+
+      - name: Compute version
+        id: version
+        run: |
+          echo "code=${{ github.run_number }}" >> $GITHUB_OUTPUT
+          echo "name=1.0.${{ github.run_number }}" >> $GITHUB_OUTPUT
+          echo "tag=v1.0.${{ github.run_number }}" >> $GITHUB_OUTPUT
+
+      - name: Decode permanent signing keystore (if configured)
+        id: keystore
+        run: |
+          if [ -n "${{ secrets.SIGNING_KEYSTORE_BASE64 }}" ] && [ -n "${{ secrets.SIGNING_STORE_PASSWORD }}" ] && [ -n "${{ secrets.SIGNING_KEY_ALIAS }}" ] && [ -n "${{ secrets.SIGNING_KEY_PASSWORD }}" ]; then
+            printf '%s' "${{ secrets.SIGNING_KEYSTORE_BASE64 }}" | tr -d '[:space:]' | base64 --decode > "${{ runner.temp }}/release.jks"
+            echo "has_release_key=true" >> $GITHUB_OUTPUT
+            echo "path=${{ runner.temp }}/release.jks" >> $GITHUB_OUTPUT
+          else
+            echo "has_release_key=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Run unit tests
+        run: gradle testDebugUnitTest
+
+      - name: Build APK
+        env:
+          SIGNING_KEYSTORE_PATH: ${{ steps.keystore.outputs.path }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          mkdir -p dist
+          PROPS="-PappVersionCode=${{ steps.version.outputs.code }} -PappVersionName=${{ steps.version.outputs.name }} -PupdateRepo=${{ github.repository }}"
+          if [ "${{ steps.keystore.outputs.has_release_key }}" = "true" ]; then
+            gradle assembleRelease $PROPS
+            cp app/build/outputs/apk/release/*.apk "dist/AutoReup-${{ steps.version.outputs.tag }}.apk"
+          else
+            gradle assembleDebug $PROPS
+            cp app/build/outputs/apk/debug/*.apk "dist/AutoReup-${{ steps.version.outputs.tag }}.apk"
+          fi
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AutoReup-${{ steps.version.outputs.tag }}
+          path: dist/*.apk
+
+      - name: Publish GitHub Release (for In-App Check Update)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: AutoReup ${{ steps.version.outputs.tag }}
+          body: |
+            Bản build tự động #${{ github.run_number }} từ commit `${{ github.sha }}`.
+            Mở app AutoReup trên điện thoại -> bấm **Cài đặt** -> **Kiểm tra bản mới** để tải & cập nhật trực tiếp.
+          files: dist/*.apk
+          generate_release_notes: true

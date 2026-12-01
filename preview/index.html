@@ -1,0 +1,1529 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AutoReup 95% — Giao diện xem trước</title>
+  <style>
+    :root {
+      --cream: #FFFDF7;
+      --white: #FFFFFF;
+      --ink: #111827;
+      --muted: #374151;
+      --soft-gray: #F3F4F6;
+
+      --mint: #86F4B3;
+      --mint-accent: #00A86B;
+      --yellow: #FFE259;
+      --yellow-accent: #E08B00;
+      --sky: #83D8FF;
+      --sky-accent: #0284C7;
+      --lavender: #CBB6FF;
+      --lavender-accent: #6D28D9;
+      --peach: #FFBA7A;
+      --peach-accent: #EA580C;
+      --pink: #FF9ECE;
+      --pink-accent: #DB2777;
+      --success: #22C55E;
+      --danger: #EF4444;
+      --danger-bg: #FEE2E2;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 12% 18%, rgba(134, 244, 179, 0.25), transparent 28%),
+        radial-gradient(circle at 88% 82%, rgba(203, 182, 255, 0.25), transparent 30%),
+        #F4F1EA;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 14px 40px;
+      gap: 14px;
+    }
+
+    /* Desktop toolbar above the phone mockup */
+    .desktop-bar {
+      width: 100%;
+      max-width: 920px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--white);
+      border: 2.5px solid var(--ink);
+      border-radius: 16px;
+      box-shadow: 4px 4px 0 var(--ink);
+      padding: 12px 16px;
+    }
+
+    .desktop-bar h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 800;
+    }
+
+    .desktop-bar p {
+      margin: 2px 0 0;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .desktop-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Neo-Brutalist core primitives */
+    .neo-card {
+      position: relative;
+      background: var(--white);
+      border: 2.5px solid var(--ink);
+      border-radius: 16px;
+      box-shadow: 4px 4px 0 var(--ink);
+      padding: 14px;
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+
+    .neo-card.clickable {
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .neo-card.clickable:hover {
+      transform: translate(-1px, -1px);
+      box-shadow: 5px 5px 0 var(--ink);
+    }
+
+    .neo-card.clickable:active {
+      transform: translate(3px, 3px);
+      box-shadow: 1px 1px 0 var(--ink);
+    }
+
+    .neo-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--ink);
+      background: var(--yellow);
+      border: 2.5px solid var(--ink);
+      border-radius: 13px;
+      box-shadow: 3.5px 3.5px 0 var(--ink);
+      padding: 10px 13px;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+
+    .neo-btn:hover:not(:disabled) {
+      transform: translate(-1px, -1px);
+      box-shadow: 4.5px 4.5px 0 var(--ink);
+    }
+
+    .neo-btn:active:not(:disabled) {
+      transform: translate(2.5px, 2.5px);
+      box-shadow: 1px 1px 0 var(--ink);
+    }
+
+    .neo-btn:disabled {
+      background: var(--soft-gray);
+      color: #9CA3AF;
+      box-shadow: 2px 2px 0 var(--ink);
+      cursor: not-allowed;
+    }
+
+    .neo-icon-badge {
+      width: 40px;
+      height: 40px;
+      border-radius: 11px;
+      border: 2px solid var(--ink);
+      box-shadow: 2px 2px 0 var(--ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #FFFFFF;
+      flex-shrink: 0;
+    }
+
+    .neo-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11.5px;
+      font-weight: 800;
+      padding: 4px 8px;
+      border-radius: 8px;
+      border: 2px solid var(--ink);
+      background: var(--white);
+      cursor: pointer;
+    }
+
+    .check-badge {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid var(--ink);
+      background: var(--white);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .check-badge.active {
+      background: var(--success);
+    }
+
+    /* Phone container */
+    .phone-stage {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .phone-shell {
+      width: 402px;
+      max-width: 100%;
+      height: 820px;
+      max-height: 86vh;
+      background: var(--cream);
+      border: 4px solid var(--ink);
+      border-radius: 32px;
+      box-shadow: 8px 8px 0 var(--ink);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .phone-notch {
+      height: 26px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 18px 0;
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--ink);
+      flex-shrink: 0;
+    }
+
+    .notch-pill {
+      width: 72px;
+      height: 14px;
+      background: var(--ink);
+      border-radius: 999px;
+    }
+
+    .phone-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 15px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+    }
+
+    .phone-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .phone-scroll::-webkit-scrollbar-thumb {
+      background: rgba(17, 24, 39, 0.25);
+      border-radius: 99px;
+    }
+
+    .app-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .app-title {
+      font-size: 21px;
+      font-weight: 900;
+      margin: 0;
+      line-height: 1.15;
+    }
+
+    .app-subtitle {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      margin: 2px 0 0;
+    }
+
+    .neo-input, .neo-textarea {
+      width: 100%;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+      background: var(--white);
+      border: 2px solid var(--ink);
+      border-radius: 12px;
+      padding: 10px 12px;
+      outline: none;
+    }
+
+    .neo-input:focus, .neo-textarea:focus {
+      box-shadow: 2.5px 2.5px 0 var(--ink);
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 9px;
+    }
+
+    .btn-row > .neo-btn {
+      flex: 1;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 2px;
+    }
+
+    .section-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 14.5px;
+      font-weight: 900;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .feature-tile {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding: 16px 10px 13px;
+      min-height: 132px;
+    }
+
+    .feature-tile h3 {
+      margin: 10px 0 3px;
+      font-size: 14.5px;
+      font-weight: 800;
+    }
+
+    .feature-tile p {
+      margin: 0;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+
+    /* Progress bar */
+    .progress-track {
+      width: 100%;
+      height: 11px;
+      border-radius: 8px;
+      border: 2px solid var(--ink);
+      background: var(--soft-gray);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--mint-accent);
+      width: 0%;
+      transition: width 0.2s ease;
+    }
+
+    /* Simulated 9:16 Video Preview */
+    .video-preview-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .video-frame {
+      width: 196px;
+      aspect-ratio: 9 / 16;
+      border: 2.5px solid var(--ink);
+      border-radius: 14px;
+      overflow: hidden;
+      background: #111827;
+      position: relative;
+      box-shadow: 3px 3px 0 var(--ink);
+    }
+
+    #previewCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .safe-zone-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .safe-right-bar {
+      position: absolute;
+      right: 6px;
+      bottom: 62px;
+      width: 24px;
+      height: 110px;
+      border-radius: 8px;
+      border: 1.5px dashed rgba(255, 255, 255, 0.7);
+      background: rgba(239, 68, 68, 0.22);
+    }
+
+    .safe-bottom-bar {
+      position: absolute;
+      left: 6px;
+      right: 36px;
+      bottom: 8px;
+      height: 48px;
+      border-radius: 8px;
+      border: 1.5px dashed rgba(255, 255, 255, 0.7);
+      background: rgba(239, 68, 68, 0.22);
+    }
+
+    /* Modal bottom sheet inside phone */
+    .sheet-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(17, 24, 39, 0.45);
+      display: none;
+      align-items: flex-end;
+      z-index: 20;
+    }
+
+    .sheet-backdrop.open {
+      display: flex;
+    }
+
+    .sheet-panel {
+      width: 100%;
+      max-height: 82%;
+      background: var(--cream);
+      border-top: 3px solid var(--ink);
+      border-top-left-radius: 24px;
+      border-top-right-radius: 24px;
+      padding: 12px 16px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .sheet-handle {
+      width: 44px;
+      height: 5px;
+      background: var(--ink);
+      border-radius: 99px;
+      margin: 0 auto 2px;
+      opacity: 0.35;
+    }
+
+    .sheet-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .sheet-header h2 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 900;
+    }
+
+    .slider-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .slider-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--ink);
+      cursor: pointer;
+    }
+
+    .chip-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .select-chip {
+      padding: 7px 11px;
+      border-radius: 10px;
+      border: 2px solid var(--ink);
+      background: var(--white);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .select-chip.active {
+      background: var(--peach);
+      font-weight: 900;
+      box-shadow: 2px 2px 0 var(--ink);
+    }
+
+    .safe-mini-preview {
+      width: 92px;
+      aspect-ratio: 9 / 16;
+      background: #1F2937;
+      border: 2.5px solid var(--ink);
+      border-radius: 12px;
+      position: relative;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+
+    .safe-mini-mark {
+      position: absolute;
+      background: var(--yellow);
+      border: 1.5px solid var(--ink);
+      border-radius: 5px;
+      padding: 2px 5px;
+      font-size: 9px;
+      font-weight: 900;
+      white-space: nowrap;
+    }
+
+    .toast {
+      position: absolute;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--ink);
+      color: var(--white);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 8px 14px;
+      border-radius: 99px;
+      border: 2px solid var(--mint);
+      z-index: 40;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="desktop-bar">
+    <div>
+      <h1>AutoReup 95% — Bản xem trước giao diện (Web Preview)</h1>
+      <p>Mô phỏng giao diện Neo-Brutalism của app Android. Anh có thể dán link mẫu, bấm "Chạy 4 bước" và test từng thẻ cấu hình.</p>
+    </div>
+    <div class="desktop-actions">
+      <button class="neo-btn" style="background: var(--sky);" onclick="fillDemoAndDownloadOnly()">⬇ Chỉ tải sạch mẫu</button>
+      <button class="neo-btn" style="background: var(--mint);" onclick="fillDemoAndRun()">▶ Chạy thử 4 bước</button>
+      <button class="neo-btn" style="background: var(--white);" onclick="resetDemo()">Đặt lại</button>
+    </div>
+  </div>
+
+  <div class="phone-stage">
+    <div class="phone-shell">
+      <div class="phone-notch">
+        <span>15:15</span>
+        <div class="notch-pill"></div>
+        <span>5G • 95%</span>
+      </div>
+
+      <div class="phone-scroll" id="phoneScroll">
+        <!-- App Top Header -->
+        <div class="app-header">
+          <div>
+            <h2 class="app-title">AutoReup 95%</h2>
+            <p class="app-subtitle">Tải sạch • Lách 1.03x • Thương hiệu • Share</p>
+          </div>
+          <button id="settingsBtn" class="neo-chip" style="background: var(--white); padding:6px 10px; font-size:12px;" onclick="openSheet('settings')">
+            ⚙ Cài đặt
+          </button>
+        </div>
+
+        <!-- Step 1 Card -->
+        <div class="neo-card" style="background: var(--yellow);">
+          <div style="display:flex; gap:10px; align-items:center; margin-bottom:10px;">
+            <div class="neo-icon-badge" style="background: var(--yellow-accent);">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+                <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+              </svg>
+            </div>
+            <div style="flex:1;">
+              <div style="font-size:14.5px; font-weight:800;">Bước 1 • Dán link TikTok</div>
+              <div style="font-size:11.5px; color:var(--muted); font-weight:600;">Tự lấy bản gốc không logo hoặc Share từ TikTok</div>
+            </div>
+            <button class="neo-chip" onclick="pasteSampleLink()">📋 Dán</button>
+          </div>
+
+          <input
+            id="urlInput"
+            class="neo-input"
+            type="text"
+            placeholder="https://vt.tiktok.com/... hoặc dán đoạn Share"
+          />
+
+          <div class="btn-row" style="margin-top:10px;">
+            <button id="downloadOnlyBtn" class="neo-btn" style="background: var(--sky); flex:1;" onclick="downloadOnlyPipeline()">
+              ⬇ Chỉ tải sạch
+            </button>
+            <button id="runBtn" class="neo-btn" style="background: var(--mint); flex:1.15;" onclick="runPipeline(false)">
+              ⚡ Chạy 4 bước
+            </button>
+          </div>
+        </div>
+
+        <!-- Progress Banner -->
+        <div id="progressCard" class="neo-card hidden" style="background: var(--white);">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <span id="progressStatus" style="font-size:13px; font-weight:800;">Đang chuẩn bị...</span>
+            <span id="progressPctChip" class="neo-chip" style="background: var(--yellow);">0%</span>
+          </div>
+          <div class="progress-track">
+            <div id="progressFill" class="progress-fill"></div>
+          </div>
+        </div>
+
+        <!-- Step 4 Ready / Downloaded Card -->
+        <div id="readyCard" class="neo-card hidden" style="background: var(--mint);">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <div id="readyIconBadge" class="neo-icon-badge" style="background: var(--mint-accent); width:36px; height:36px;">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/>
+                </svg>
+              </div>
+              <div>
+                <div id="readyTitleText" style="font-size:14.5px; font-weight:800;">Bước 4 • Sẵn sàng xuất bản</div>
+                <div id="videoMetaText" style="font-size:11px; color:var(--muted); font-weight:600;">1080x1920 • 6.4 MB • Movies/AutoReup</div>
+              </div>
+            </div>
+            <span class="neo-chip" id="authorChip">@creator_cu</span>
+          </div>
+
+          <div class="video-preview-wrap">
+            <div class="video-frame">
+              <canvas id="previewCanvas" width="270" height="480"></canvas>
+              <div id="safeOverlay" class="safe-zone-overlay hidden">
+                <div class="safe-right-bar"></div>
+                <div class="safe-bottom-bar"></div>
+              </div>
+            </div>
+            <button class="neo-chip" onclick="toggleSafeGuide()">
+              <span id="safeGuideText">👁 Hiện vùng nút TikTok (Safe Zone)</span>
+            </button>
+          </div>
+
+          <button id="continueProcessBtn" class="neo-btn hidden" style="background: var(--mint); width:100%; margin-top:10px;" onclick="runPipeline(true)">
+            ⚡ Lách & Đóng nhãn tiếp (Bước 2–4)
+          </button>
+
+          <div style="margin-top:10px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+              <span style="font-size:11.5px; font-weight:800;">Tiêu đề + Hashtag (tự copy vào Clipboard)</span>
+              <button class="neo-chip" onclick="copyCaption()">Copy</button>
+            </div>
+            <textarea id="finalCaptionBox" class="neo-textarea" rows="3"></textarea>
+          </div>
+
+          <div class="btn-row" style="margin-top:10px;">
+            <button class="neo-btn" style="background: var(--pink);" onclick="simulateShare('TikTok')">▶ Đăng TikTok</button>
+            <button class="neo-btn" style="background: var(--yellow);" onclick="simulateShare('YouTube Shorts')">▶ Đăng Shorts</button>
+          </div>
+          <div class="btn-row" style="margin-top:8px;">
+            <button class="neo-btn" style="background: var(--white);" onclick="simulateShare('Share Android')">Share khác</button>
+            <button id="reprocessBtn" class="neo-btn" style="background: var(--sky);" onclick="runPipeline(true)">↻ Render lại</button>
+            <button class="neo-btn" style="background: var(--white);" onclick="resetDemo()">Mới</button>
+          </div>
+        </div>
+
+        <!-- Section Header -->
+        <div class="section-header">
+          <div class="section-title">
+            <span style="color: var(--mint-accent); font-size:16px;">▶</span>
+            <span>Cấu hình quy trình khép kín</span>
+          </div>
+          <span class="neo-chip">4 bước</span>
+        </div>
+
+        <!-- 2x2 Neo-Brutalism Feature Grid -->
+        <div class="grid-2">
+          <div class="neo-card clickable feature-tile" style="background: var(--lavender);" onclick="openSheet('antidup')">
+            <div id="checkAntiDup" class="check-badge active">✓</div>
+            <div class="neo-icon-badge" style="background: var(--lavender-accent);">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <path d="M12 14l4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>
+              </svg>
+            </div>
+            <h3>Lách thuật toán</h3>
+            <p id="tileAntiDupSub">1.03x • Zoom 102% • Sáng +3</p>
+          </div>
+
+          <div class="neo-card clickable feature-tile" style="background: var(--peach);" onclick="openSheet('brand')">
+            <div id="checkBrand" class="check-badge active">✓</div>
+            <div class="neo-icon-badge" style="background: var(--peach-accent);">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <rect x="3" y="4" width="18" height="16" rx="2"/><rect x="11" y="12" width="7" height="5" rx="1"/>
+              </svg>
+            </div>
+            <h3>Thương hiệu</h3>
+            <p id="tileBrandSub">@LocShorts • Mờ 65%</p>
+          </div>
+
+          <div class="neo-card clickable feature-tile" style="background: var(--sky);" onclick="openSheet('caption')">
+            <div id="checkCaption" class="check-badge active">✓</div>
+            <div class="neo-icon-badge" style="background: var(--sky-accent);">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/>
+                <line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/>
+              </svg>
+            </div>
+            <h3>Hashtag & Tiêu đề</h3>
+            <p id="tileCaptionSub">Lọc tag cũ • #shorts #tiktok...</p>
+          </div>
+
+          <div class="neo-card clickable feature-tile" style="background: var(--pink);" onclick="openSheet('history')">
+            <div id="checkHistory" class="check-badge active">✓</div>
+            <div class="neo-icon-badge" style="background: var(--pink-accent);">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>
+              </svg>
+            </div>
+            <h3>Lịch sử xuất</h3>
+            <p id="tileHistorySub">1 video đã xử lý</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Sheets inside phone shell -->
+      <div id="sheetBackdrop" class="sheet-backdrop" onclick="handleBackdropClick(event)">
+        <div class="sheet-panel" id="sheetPanel"></div>
+      </div>
+
+      <div id="toast" class="toast"></div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      autoRunOnShare: true,
+      showSafeGuide: false,
+      isDownloadOnlyMode: false,
+      rawTitle: "Bí kíp quay video ngắn nét căng không bị bóp tương tác @creator_cu #fyp #tiktokvietnam #xuhuong",
+      authorHandle: "creator_cu",
+      antiDup: {
+        enabled: true,
+        speed: 1.03,
+        zoom: 102,
+        brightness: 3,
+        contrast: 0.05
+      },
+      brand: {
+        mode: "TEXT", // TEXT | LOGO | BOTH | OFF
+        channelName: "@LocShorts",
+        logoDataUrl: null,
+        logoImg: null,
+        position: "TOP_LEFT", // TOP_LEFT | TOP_RIGHT | TOP_CENTER | BOTTOM_LEFT_SAFE | CENTER_SUBTLE
+        opacity: 65,
+        scale: 26
+      },
+      caption: {
+        stripOldHashtags: true,
+        stripMentions: false,
+        defaultHashtags: "#shorts #tiktok #xuhuong #viral"
+      },
+      history: [
+        {
+          id: "h1",
+          time: "Hôm nay 14:40",
+          author: "creator_cu",
+          caption: "Mẹo edit video nhanh gấp 5 lần\n\n#shorts #tiktok #xuhuong #viral"
+        }
+      ]
+    };
+
+    let animFrameId = null;
+    let toastTimer = null;
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2300);
+    }
+
+    function toggleAutoShare(checked) {
+      state.autoRunOnShare = typeof checked === "boolean" ? checked : !state.autoRunOnShare;
+      showToast(state.autoRunOnShare ? "Đã bật tự chạy khi nhận Share từ TikTok" : "Đã tắt tự chạy khi nhận Share");
+    }
+
+    function pasteSampleLink() {
+      document.getElementById("urlInput").value = "Xem ngay video này! https://vt.tiktok.com/ZSYdemo95/ @creator_cu";
+      showToast("Đã dán link TikTok mẫu");
+    }
+
+    function buildFinalCaption(rawTitle, cfg) {
+      let cleaned = (rawTitle || "").trim();
+      if (cfg.stripOldHashtags) {
+        cleaned = cleaned.replace(/#[\p{L}\p{N}_]+/gu, "");
+      }
+      if (cfg.stripMentions) {
+        cleaned = cleaned.replace(/@[\p{L}\p{N}._]+/gu, "");
+      }
+      cleaned = cleaned
+        .split("\n")
+        .map(line => line.replace(/[ \t]{2,}/g, " ").trim())
+        .filter(Boolean)
+        .join("\n")
+        .trim();
+
+      const tags = (cfg.defaultHashtags || "")
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean)
+        .map(t => (t.startsWith("#") ? t : "#" + t));
+      const uniqueTags = [];
+      const seen = new Set();
+      for (const t of tags) {
+        if (!seen.has(t.toLowerCase())) {
+          seen.add(t.toLowerCase());
+          uniqueTags.push(t);
+        }
+      }
+      const tagStr = uniqueTags.join(" ");
+      if (!cleaned && !tagStr) return "";
+      if (!cleaned) return tagStr;
+      if (!tagStr) return cleaned;
+      return cleaned + "\n\n" + tagStr;
+    }
+
+    function updateSummaryTiles() {
+      const a = state.antiDup;
+      document.getElementById("checkAntiDup").classList.toggle("active", a.enabled);
+      document.getElementById("checkAntiDup").textContent = a.enabled ? "✓" : "";
+      document.getElementById("tileAntiDupSub").textContent = a.enabled
+        ? `${a.speed.toFixed(2)}x • Zoom ${a.zoom}% • Sáng ${a.brightness >= 0 ? "+" : ""}${a.brightness}`
+        : "Đang tắt — Bấm để bật";
+
+      const b = state.brand;
+      const bActive = b.mode !== "OFF";
+      document.getElementById("checkBrand").classList.toggle("active", bActive);
+      document.getElementById("checkBrand").textContent = bActive ? "✓" : "";
+      const posShort = {
+        TOP_LEFT: "Trên trái",
+        TOP_RIGHT: "Trên phải",
+        TOP_CENTER: "Giữa trên",
+        BOTTOM_LEFT_SAFE: "Dưới trái",
+        CENTER_SUBTLE: "Giữa video"
+      }[b.position];
+      document.getElementById("tileBrandSub").textContent =
+        b.mode === "OFF" ? "Đang tắt nhãn" :
+        b.mode === "TEXT" ? `${b.channelName} • Mờ ${b.opacity}%` :
+        b.mode === "LOGO" ? `Logo PNG • ${posShort}` : `Logo + ${b.channelName}`;
+
+      const c = state.caption;
+      document.getElementById("checkCaption").classList.toggle("active", c.stripOldHashtags);
+      document.getElementById("checkCaption").textContent = c.stripOldHashtags ? "✓" : "";
+      document.getElementById("tileCaptionSub").textContent =
+        `${c.stripOldHashtags ? "Lọc tag cũ" : "Giữ tag cũ"} • ${c.defaultHashtags}`;
+
+      document.getElementById("checkHistory").classList.toggle("active", state.history.length > 0);
+      document.getElementById("tileHistorySub").textContent =
+        state.history.length ? `${state.history.length} video đã xử lý` : "Chưa có video";
+    }
+
+    function fillDemoAndDownloadOnly() {
+      pasteSampleLink();
+      downloadOnlyPipeline();
+    }
+
+    function fillDemoAndRun() {
+      pasteSampleLink();
+      runPipeline(false);
+    }
+
+    function resetDemo() {
+      document.getElementById("urlInput").value = "";
+      document.getElementById("progressCard").classList.add("hidden");
+      document.getElementById("readyCard").classList.add("hidden");
+      state.isDownloadOnlyMode = false;
+      stopCanvasLoop();
+    }
+
+    function configureReadyCardAppearance(downloadOnly) {
+      state.isDownloadOnlyMode = downloadOnly;
+      const card = document.getElementById("readyCard");
+      const badge = document.getElementById("readyIconBadge");
+      const title = document.getElementById("readyTitleText");
+      const continueBtn = document.getElementById("continueProcessBtn");
+      const reprocessBtn = document.getElementById("reprocessBtn");
+
+      card.style.background = downloadOnly ? "var(--sky)" : "var(--mint)";
+      badge.style.background = downloadOnly ? "var(--sky-accent)" : "var(--mint-accent)";
+      title.textContent = downloadOnly ? "Đã tải sạch • Bản gốc" : "Bước 4 • Sẵn sàng xuất bản";
+      continueBtn.classList.toggle("hidden", !downloadOnly);
+      reprocessBtn.classList.toggle("hidden", downloadOnly);
+    }
+
+    function downloadOnlyPipeline() {
+      const urlVal = document.getElementById("urlInput").value.trim();
+      if (!urlVal) {
+        showToast("Hãy dán link TikTok trước hoặc bấm 📋 Dán!");
+        return;
+      }
+
+      const progressCard = document.getElementById("progressCard");
+      const readyCard = document.getElementById("readyCard");
+      const statusEl = document.getElementById("progressStatus");
+      const pctEl = document.getElementById("progressPctChip");
+      const fillEl = document.getElementById("progressFill");
+
+      readyCard.classList.add("hidden");
+      progressCard.classList.remove("hidden");
+
+      const steps = [
+        { pct: 35, text: "Tải sạch: Đang giải mã link & gọi TikWM..." },
+        { pct: 75, text: "Tải sạch: Đang tải MP4 gốc không logo..." },
+        { pct: 100, text: "Đã lưu vào Movies/AutoReup!" }
+      ];
+
+      let idx = 0;
+      function tick() {
+        const s = steps[idx];
+        statusEl.textContent = s.text;
+        pctEl.textContent = s.pct + "%";
+        fillEl.style.width = s.pct + "%";
+        idx++;
+        if (idx < steps.length) {
+          setTimeout(tick, 380);
+        } else {
+          setTimeout(() => {
+            progressCard.classList.add("hidden");
+            configureReadyCardAppearance(true);
+            readyCard.classList.remove("hidden");
+            const finalCaption = buildFinalCaption(state.rawTitle, state.caption);
+            document.getElementById("finalCaptionBox").value = finalCaption;
+            document.getElementById("authorChip").textContent = "@" + state.authorHandle;
+            state.history.unshift({
+              id: "h_" + Date.now(),
+              time: "Vừa xong (Bản gốc)",
+              author: state.authorHandle,
+              caption: finalCaption
+            });
+            state.history = state.history.slice(0, 10);
+            updateSummaryTiles();
+            startCanvasLoop();
+            showToast("Đã tải sạch bản gốc không logo!");
+          }, 220);
+        }
+      }
+      tick();
+    }
+
+    function runPipeline(reprocessOnly = false) {
+      const urlVal = document.getElementById("urlInput").value.trim();
+      if (!urlVal && !reprocessOnly) {
+        showToast("Hãy dán link TikTok trước hoặc bấm 📋 Dán!");
+        return;
+      }
+
+      const progressCard = document.getElementById("progressCard");
+      const readyCard = document.getElementById("readyCard");
+      const statusEl = document.getElementById("progressStatus");
+      const pctEl = document.getElementById("progressPctChip");
+      const fillEl = document.getElementById("progressFill");
+
+      readyCard.classList.add("hidden");
+      progressCard.classList.remove("hidden");
+
+      const steps = reprocessOnly
+        ? [
+            { pct: 35, text: "Bước 2/4: Đang lách tốc độ & zoom..." },
+            { pct: 75, text: "Bước 3/4: Đang đóng nhãn thương hiệu..." },
+            { pct: 100, text: "Bước 4/4: Hoàn tất & copy Clipboard!" }
+          ]
+        : [
+            { pct: 25, text: "Bước 1/4: Đang tải bản sạch từ TikWM..." },
+            { pct: 60, text: `Bước 2/4: Lách ${state.antiDup.speed.toFixed(2)}x + Zoom ${state.antiDup.zoom}%...` },
+            { pct: 88, text: "Bước 3/4: Đang chèn nhãn thương hiệu..." },
+            { pct: 100, text: "Bước 4/4: Hoàn tất & copy Clipboard!" }
+          ];
+
+      let idx = 0;
+      function tick() {
+        const s = steps[idx];
+        statusEl.textContent = s.text;
+        pctEl.textContent = s.pct + "%";
+        fillEl.style.width = s.pct + "%";
+        idx++;
+        if (idx < steps.length) {
+          setTimeout(tick, 420);
+        } else {
+          setTimeout(() => {
+            progressCard.classList.add("hidden");
+            configureReadyCardAppearance(false);
+            readyCard.classList.remove("hidden");
+            const finalCaption = buildFinalCaption(state.rawTitle, state.caption);
+            document.getElementById("finalCaptionBox").value = finalCaption;
+            document.getElementById("authorChip").textContent = "@" + state.authorHandle;
+            if (!reprocessOnly) {
+              state.history.unshift({
+                id: "h_" + Date.now(),
+                time: "Vừa xong",
+                author: state.authorHandle,
+                caption: finalCaption
+              });
+              state.history = state.history.slice(0, 10);
+              updateSummaryTiles();
+            }
+            startCanvasLoop();
+            showToast("Đã xử lý xong & copy tiêu đề + hashtag!");
+          }, 260);
+        }
+      }
+      tick();
+    }
+
+    function copyCaption() {
+      const txt = document.getElementById("finalCaptionBox").value;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).catch(() => {});
+      }
+      showToast("Đã copy tiêu đề + hashtag vào Clipboard!");
+    }
+
+    function simulateShare(target) {
+      copyCaption();
+      showToast(`Đã mở ${target} + copy Clipboard sẵn để Dán!`);
+    }
+
+    function toggleSafeGuide() {
+      state.showSafeGuide = !state.showSafeGuide;
+      document.getElementById("safeOverlay").classList.toggle("hidden", !state.showSafeGuide);
+      document.getElementById("safeGuideText").textContent = state.showSafeGuide
+        ? "🙈 Ẩn vùng nút TikTok"
+        : "👁 Hiện vùng nút TikTok (Safe Zone)";
+    }
+
+    // Animated simulated 9:16 preview canvas reflecting zoom, speed, brightness, contrast & watermark
+    function startCanvasLoop() {
+      stopCanvasLoop();
+      const canvas = document.getElementById("previewCanvas");
+      const ctx = canvas.getContext("2d");
+      let t = 0;
+
+      function render() {
+        const w = canvas.width;
+        const h = canvas.height;
+        const applyEffects = !state.isDownloadOnlyMode && state.antiDup.enabled;
+        const speedMul = applyEffects ? state.antiDup.speed : 1.0;
+        const zoom = applyEffects ? state.antiDup.zoom / 100 : 1.0;
+        const bright = applyEffects ? 100 + state.antiDup.brightness * 1.4 : 100;
+        const contrast = applyEffects ? 100 + state.antiDup.contrast * 120 : 100;
+        t += 0.025 * speedMul;
+
+        ctx.save();
+        ctx.clearRect(0, 0, w, h);
+        ctx.filter = `brightness(${bright}%) contrast(${contrast}%)`;
+
+        // Zoom transform around center
+        ctx.translate(w / 2, h / 2);
+        ctx.scale(zoom, zoom);
+        ctx.translate(-w / 2, -h / 2);
+
+        // Simulated colorful short video backdrop
+        const grad = ctx.createLinearGradient(0, 0, w, h);
+        grad.addColorStop(0, "#1E1B4B");
+        grad.addColorStop(0.5, "#312E81");
+        grad.addColorStop(1, "#0F172A");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+
+        // Moving decorative shapes representing video motion
+        ctx.fillStyle = "rgba(134, 244, 179, 0.35)";
+        ctx.beginPath();
+        ctx.arc(w * 0.5 + Math.sin(t) * 42, h * 0.38 + Math.cos(t * 0.8) * 28, 58, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "rgba(255, 226, 89, 0.35)";
+        ctx.beginPath();
+        ctx.arc(w * 0.45 + Math.cos(t * 1.2) * 35, h * 0.58 + Math.sin(t) * 25, 44, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Simulated subtitle in middle-bottom
+        ctx.fillStyle = "rgba(255,255,255,0.92)";
+        ctx.font = "800 14.5px 'Segoe UI', sans-serif";
+        ctx.textAlign = "center";
+        if (state.isDownloadOnlyMode) {
+          ctx.fillText("BẢN GỐC SẠCH 1.00x", w / 2, h * 0.52);
+          ctx.font = "600 11px 'Segoe UI', sans-serif";
+          ctx.fillStyle = "#83D8FF";
+          ctx.fillText("Không logo TikTok • Chưa lách/nhãn", w / 2, h * 0.56);
+        } else {
+          ctx.fillText("VIDEO ĐÃ LÁCH " + speedMul.toFixed(2) + "x", w / 2, h * 0.52);
+          ctx.font = "600 11px 'Segoe UI', sans-serif";
+          ctx.fillStyle = "#86F4B3";
+          ctx.fillText(`Zoom ${applyEffects ? state.antiDup.zoom : 100}% • Đã xóa logo cũ`, w / 2, h * 0.56);
+        }
+        ctx.restore();
+
+        // Draw Watermark overlay only when processed (not in Download-Only mode)
+        if (!state.isDownloadOnlyMode) {
+          drawWatermarkOnCanvas(ctx, w, h);
+        }
+        animFrameId = requestAnimationFrame(render);
+      }
+      render();
+    }
+
+    function stopCanvasLoop() {
+      if (animFrameId) {
+        cancelAnimationFrame(animFrameId);
+        animFrameId = null;
+      }
+    }
+
+    function drawWatermarkOnCanvas(ctx, w, h) {
+      const b = state.brand;
+      if (b.mode === "OFF") return;
+      const text = (b.channelName || "").trim();
+      const showLogo = (b.mode === "LOGO" || b.mode === "BOTH") && b.logoImg;
+      const showText = (b.mode === "TEXT" || b.mode === "BOTH" || (b.mode === "LOGO" && !b.logoImg)) && text;
+      if (!showLogo && !showText) return;
+
+      ctx.save();
+      ctx.globalAlpha = Math.max(0.15, Math.min(1, b.opacity / 100));
+
+      const scaleFactor = b.scale / 26;
+      const fontSize = Math.round(13 * scaleFactor);
+      ctx.font = `800 ${fontSize}px 'Segoe UI', sans-serif`;
+      const textW = showText ? ctx.measureText(text).width : 0;
+      const logoSize = showLogo ? Math.round(22 * scaleFactor) : 0;
+      const padH = 9;
+      const padV = 5;
+      const gap = showLogo && showText ? 6 : 0;
+      const boxW = (showLogo && !showText) ? Math.round(62 * scaleFactor) : Math.ceil(padH * 2 + logoSize + gap + textW);
+      const boxH = (showLogo && !showText)
+        ? Math.round(boxW * (b.logoImg.height / Math.max(1, b.logoImg.width)))
+        : Math.max(logoSize, fontSize + 4) + padV * 2;
+
+      let x = 14, y = 26;
+      if (b.position === "TOP_LEFT") { x = 14; y = 28; }
+      else if (b.position === "TOP_RIGHT") { x = w - boxW - 14; y = 28; }
+      else if (b.position === "TOP_CENTER") { x = (w - boxW) / 2; y = 26; }
+      else if (b.position === "BOTTOM_LEFT_SAFE") { x = 14; y = h - boxH - 86; }
+      else if (b.position === "CENTER_SUBTLE") { x = (w - boxW) / 2; y = (h - boxH) / 2; }
+
+      if (showLogo && !showText) {
+        ctx.drawImage(b.logoImg, x, y, boxW, boxH);
+      } else {
+        ctx.fillStyle = "rgba(17, 24, 39, 0.55)";
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.78)";
+        ctx.lineWidth = 1.5;
+        roundRect(ctx, x, y, boxW, boxH, boxH * 0.35);
+        ctx.fill();
+        ctx.stroke();
+
+        if (showLogo) {
+          ctx.drawImage(b.logoImg, x + padH, y + (boxH - logoSize) / 2, logoSize, logoSize);
+        }
+        if (showText) {
+          ctx.fillStyle = "#FFFFFF";
+          ctx.textBaseline = "middle";
+          ctx.textAlign = "left";
+          ctx.fillText(text, x + padH + logoSize + gap, y + boxH / 2 + 0.5);
+        }
+      }
+      ctx.restore();
+    }
+
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    // Bottom sheets
+    function handleBackdropClick(e) {
+      if (e.target.id === "sheetBackdrop") closeSheet();
+    }
+
+    function closeSheet() {
+      document.getElementById("sheetBackdrop").classList.remove("open");
+    }
+
+    function openSheet(type) {
+      const panel = document.getElementById("sheetPanel");
+      if (type === "antidup") renderAntiDupSheet(panel);
+      else if (type === "brand") renderBrandSheet(panel);
+      else if (type === "caption") renderCaptionSheet(panel);
+      else if (type === "history") renderHistorySheet(panel);
+      else if (type === "settings") renderSettingsSheet(panel);
+      document.getElementById("sheetBackdrop").classList.add("open");
+    }
+
+    function renderAntiDupSheet(panel) {
+      const a = state.antiDup;
+      panel.innerHTML = `
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+          <h2>Bước 2 • Lách thuật toán</h2>
+          <button class="neo-chip" onclick="closeSheet()">Đóng</button>
+        </div>
+        <div class="neo-card" style="background: var(--lavender); display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <div style="font-weight:800; font-size:14px;">Bật xử lý tránh trùng lặp</div>
+            <div style="font-size:11.5px; color:var(--muted);">Tốc độ, zoom, ánh sáng & xóa metadata</div>
+          </div>
+          <input type="checkbox" ${a.enabled ? "checked" : ""} style="width:20px; height:20px;"
+            onchange="state.antiDup.enabled = this.checked; updateSummaryTiles();">
+        </div>
+        <div class="btn-row">
+          <button class="neo-btn" style="background: var(--mint);" onclick="applyAntiDupPreset(1.03, 102, 3, 0.05)">Chuẩn 1.03x</button>
+          <button class="neo-btn" style="background: var(--yellow);" onclick="applyAntiDupPreset(1.06, 105, 5, 0.08)">Mạnh 1.06x</button>
+        </div>
+        <div class="slider-group">
+          <div class="slider-label"><span>Tốc độ video + âm thanh</span><span class="neo-chip" id="lblSpeed">${a.speed.toFixed(2)}x</span></div>
+          <input type="range" min="1.00" max="1.15" step="0.01" value="${a.speed}"
+            oninput="state.antiDup.speed=parseFloat(this.value); document.getElementById('lblSpeed').textContent=state.antiDup.speed.toFixed(2)+'x'; updateSummaryTiles();">
+        </div>
+        <div class="slider-group">
+          <div class="slider-label"><span>Zoom cắt viền trung tâm</span><span class="neo-chip" id="lblZoom">${a.zoom}%</span></div>
+          <input type="range" min="100" max="115" step="1" value="${a.zoom}"
+            oninput="state.antiDup.zoom=parseInt(this.value); document.getElementById('lblZoom').textContent=state.antiDup.zoom+'%'; updateSummaryTiles();">
+        </div>
+        <div class="slider-group">
+          <div class="slider-label"><span>Chỉnh nhẹ ánh sáng</span><span class="neo-chip" id="lblBright">${a.brightness >= 0 ? "+" : ""}${a.brightness}</span></div>
+          <input type="range" min="-15" max="15" step="1" value="${a.brightness}"
+            oninput="state.antiDup.brightness=parseInt(this.value); document.getElementById('lblBright').textContent=(state.antiDup.brightness>=0?'+':'')+state.antiDup.brightness; updateSummaryTiles();">
+        </div>
+        <div class="slider-group">
+          <div class="slider-label"><span>Chỉnh nhẹ tương phản</span><span class="neo-chip" id="lblContrast">${a.contrast >= 0 ? "+" : ""}${a.contrast.toFixed(2)}</span></div>
+          <input type="range" min="-0.20" max="0.20" step="0.01" value="${a.contrast}"
+            oninput="state.antiDup.contrast=parseFloat(this.value); document.getElementById('lblContrast').textContent=(state.antiDup.contrast>=0?'+':'')+state.antiDup.contrast.toFixed(2); updateSummaryTiles();">
+        </div>
+        <button class="neo-btn" style="background: var(--mint);" onclick="closeSheet(); showToast('Đã lưu cấu hình lách thuật toán!');">Xong</button>
+      `;
+    }
+
+    function applyAntiDupPreset(speed, zoom, bright, contrast) {
+      state.antiDup = { enabled: true, speed, zoom, brightness: bright, contrast };
+      updateSummaryTiles();
+      renderAntiDupSheet(document.getElementById("sheetPanel"));
+    }
+
+    function renderBrandSheet(panel) {
+      const b = state.brand;
+      const modes = [
+        { k: "TEXT", l: "Tên kênh" },
+        { k: "LOGO", l: "Logo PNG" },
+        { k: "BOTH", l: "Logo + Tên" },
+        { k: "OFF", l: "Tắt nhãn" }
+      ];
+      const positions = [
+        { k: "TOP_LEFT", l: "Góc trên trái (Safe)" },
+        { k: "TOP_RIGHT", l: "Góc trên phải (Safe)" },
+        { k: "TOP_CENTER", l: "Giữa trên (Safe)" },
+        { k: "BOTTOM_LEFT_SAFE", l: "Góc dưới trái (Né chữ)" },
+        { k: "CENTER_SUBTLE", l: "Giữa khung hình (Mờ)" }
+      ];
+
+      panel.innerHTML = `
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+          <h2>Bước 3 • Đóng nhãn thương hiệu</h2>
+          <button class="neo-chip" onclick="closeSheet()">Đóng</button>
+        </div>
+        <div class="chip-group">
+          ${modes.map(m => `<button class="select-chip ${b.mode === m.k ? "active" : ""}" onclick="state.brand.mode='${m.k}'; updateSummaryTiles(); renderBrandSheet(document.getElementById('sheetPanel'))">${m.l}</button>`).join("")}
+        </div>
+        <input class="neo-input" type="text" value="${escapeHtml(b.channelName)}" placeholder="Tên kênh (vd: @LocShorts)"
+          oninput="state.brand.channelName=this.value; updateSummaryTiles(); updateMiniSafeBox();">
+        <div class="neo-card" style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px;">
+          <div style="font-size:12px; font-weight:700;">
+            ${b.logoDataUrl ? "✅ Đã nạp ảnh Logo PNG" : "Chọn file PNG logo từ máy tính"}
+          </div>
+          <label class="neo-btn" style="background: var(--yellow); padding:8px 10px; font-size:12px;">
+            Chọn PNG
+            <input type="file" accept="image/png,image/*" style="display:none;" onchange="handleLogoUpload(event)">
+          </label>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center;">
+          <div class="safe-mini-preview" id="miniSafeBox"></div>
+          <div style="flex:1; display:flex; flex-direction:column; gap:5px;">
+            ${positions.map(p => `<button class="select-chip ${b.position === p.k ? "active" : ""}" style="text-align:left;" onclick="state.brand.position='${p.k}'; updateSummaryTiles(); renderBrandSheet(document.getElementById('sheetPanel'))">${p.l}</button>`).join("")}
+          </div>
+        </div>
+        <div class="slider-group">
+          <div class="slider-label"><span>Độ mờ (Opacity)</span><span class="neo-chip" id="lblOp">${b.opacity}%</span></div>
+          <input type="range" min="15" max="100" step="1" value="${b.opacity}"
+            oninput="state.brand.opacity=parseInt(this.value); document.getElementById('lblOp').textContent=state.brand.opacity+'%'; updateSummaryTiles(); updateMiniSafeBox();">
+        </div>
+        <div class="slider-group">
+          <div class="slider-label"><span>Kích thước (% rộng)</span><span class="neo-chip" id="lblScale">${b.scale}%</span></div>
+          <input type="range" min="12" max="50" step="1" value="${b.scale}"
+            oninput="state.brand.scale=parseInt(this.value); document.getElementById('lblScale').textContent=state.brand.scale+'%';">
+        </div>
+        <button class="neo-btn" style="background: var(--peach);" onclick="closeSheet(); showToast('Đã lưu thương hiệu!');">Xong</button>
+      `;
+      updateMiniSafeBox();
+    }
+
+    function updateMiniSafeBox() {
+      const box = document.getElementById("miniSafeBox");
+      if (!box) return;
+      const b = state.brand;
+      const posStyles = {
+        TOP_LEFT: "top:8px; left:6px;",
+        TOP_RIGHT: "top:8px; right:6px;",
+        TOP_CENTER: "top:8px; left:50%; transform:translateX(-50%);",
+        BOTTOM_LEFT_SAFE: "bottom:34px; left:6px;",
+        CENTER_SUBTLE: "top:50%; left:50%; transform:translate(-50%,-50%);"
+      }[b.position];
+
+      box.innerHTML = `
+        <div style="position:absolute; right:4px; bottom:24px; width:10px; height:48px; border-radius:4px; background:rgba(255,255,255,0.18);"></div>
+        <div style="position:absolute; left:4px; right:18px; bottom:4px; height:22px; border-radius:4px; background:rgba(255,255,255,0.18);"></div>
+        <div class="safe-mini-mark" style="${posStyles} opacity:${Math.max(0.2, b.opacity / 100)};">${(b.channelName || "LOGO").slice(0, 8)}</div>
+      `;
+    }
+
+    function handleLogoUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          state.brand.logoDataUrl = reader.result;
+          state.brand.logoImg = img;
+          if (state.brand.mode === "OFF") state.brand.mode = "LOGO";
+          updateSummaryTiles();
+          renderBrandSheet(document.getElementById("sheetPanel"));
+          showToast("Đã nạp ảnh logo PNG!");
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function renderCaptionSheet(panel) {
+      const c = state.caption;
+      const preview = buildFinalCaption(state.rawTitle, c);
+      panel.innerHTML = `
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+          <h2>Bước 4 • Tiêu đề & Hashtag</h2>
+          <button class="neo-chip" onclick="closeSheet()">Đóng</button>
+        </div>
+        <div class="neo-card" style="background: var(--sky); display:flex; flex-direction:column; gap:8px;">
+          <label style="display:flex; justify-content:space-between; align-items:center; font-size:13px; font-weight:700;">
+            <span>Xóa hết #hashtag cũ của video gốc</span>
+            <input type="checkbox" ${c.stripOldHashtags ? "checked" : ""} style="width:18px; height:18px;"
+              onchange="state.caption.stripOldHashtags=this.checked; updateSummaryTiles(); renderCaptionSheet(document.getElementById('sheetPanel'));">
+          </label>
+          <label style="display:flex; justify-content:space-between; align-items:center; font-size:13px; font-weight:700;">
+            <span>Xóa luôn @tên_kênh cũ trong tiêu đề</span>
+            <input type="checkbox" ${c.stripMentions ? "checked" : ""} style="width:18px; height:18px;"
+              onchange="state.caption.stripMentions=this.checked; updateSummaryTiles(); renderCaptionSheet(document.getElementById('sheetPanel'));">
+          </label>
+        </div>
+        <textarea class="neo-textarea" rows="2" placeholder="#shorts #tiktok #xuhuong"
+          oninput="state.caption.defaultHashtags=this.value; updateSummaryTiles(); document.getElementById('capPreviewBox').textContent=buildFinalCaption(state.rawTitle, state.caption);">${escapeHtml(c.defaultHashtags)}</textarea>
+        <div style="font-size:12px; font-weight:800;">Xem trước sau khi lọc:</div>
+        <div id="capPreviewBox" class="neo-card" style="white-space:pre-line; font-size:12.5px;">${escapeHtml(preview)}</div>
+        <button class="neo-btn" style="background: var(--sky);" onclick="closeSheet(); showToast('Đã lưu bộ hashtag!');">Xong</button>
+      `;
+    }
+
+    function renderHistorySheet(panel) {
+      panel.innerHTML = `
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+          <h2>Lịch sử video (${state.history.length})</h2>
+          <button class="neo-chip" onclick="closeSheet()">Đóng</button>
+        </div>
+        ${state.history.length === 0 ? `
+          <div class="neo-card" style="background: var(--pink);">Chưa có video nào trong lịch sử.</div>
+        ` : state.history.map(item => `
+          <div class="neo-card clickable" style="padding:11px;" onclick="loadHistoryItem('${item.id}')">
+            <div style="display:flex; gap:6px; margin-bottom:5px;">
+              <span class="neo-chip" style="background: var(--pink);">${item.time}</span>
+              <span class="neo-chip" style="background: var(--yellow);">@${item.author}</span>
+            </div>
+            <div style="font-size:12.5px; font-weight:600; white-space:pre-line;">${item.caption}</div>
+          </div>
+        `).join("")}
+      `;
+    }
+
+    function loadHistoryItem(id) {
+      const found = state.history.find(x => x.id === id);
+      if (!found) return;
+      closeSheet();
+      document.getElementById("readyCard").classList.remove("hidden");
+      document.getElementById("finalCaptionBox").value = found.caption;
+      document.getElementById("authorChip").textContent = "@" + found.author;
+      startCanvasLoop();
+      showToast("Đã mở lại video từ lịch sử!");
+    }
+
+    state.update = {
+      repo: "nvlocpl/AutoReup",
+      currentVersion: "1.0.0",
+      latestRelease: null,
+      statusText: "",
+      showAdvanced: false
+    };
+
+    function updateSettingsButtonBadge() {
+      const btn = document.getElementById("settingsBtn");
+      if (!btn) return;
+      if (state.update.latestRelease) {
+        btn.textContent = "⚙ Cài đặt • Mới";
+        btn.style.background = "var(--pink)";
+      } else {
+        btn.textContent = "⚙ Cài đặt";
+        btn.style.background = "var(--white)";
+      }
+    }
+
+    function renderSettingsSheet(panel) {
+      const u = state.update;
+      panel.innerHTML = `
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+          <h2>Cài đặt ứng dụng</h2>
+          <span class="neo-chip" style="background: var(--mint);">v${escapeHtml(u.currentVersion)}</span>
+        </div>
+
+        <div class="neo-card" style="background: var(--mint); display:flex; justify-content:space-between; align-items:center; gap:10px;">
+          <div>
+            <div style="font-weight:800; font-size:13.5px;">Tự chạy khi nhận Share từ TikTok</div>
+            <div style="font-size:11.5px; color:var(--muted);">Share link từ TikTok sang sẽ tự chạy luôn 4 bước</div>
+          </div>
+          <input type="checkbox" ${state.autoRunOnShare ? "checked" : ""} style="width:20px; height:20px;"
+            onchange="toggleAutoShare(this.checked);">
+        </div>
+
+        <div class="neo-card" style="background: var(--white); display:flex; flex-direction:column; gap:10px;">
+          <div>
+            <div style="font-weight:800; font-size:14px;">Phiên bản & Cập nhật</div>
+            <div style="font-size:11.5px; color:var(--muted);">Phiên bản hiện tại: v${escapeHtml(u.currentVersion)}</div>
+          </div>
+          <button class="neo-btn" style="background: var(--yellow);" onclick="simulateCheckUpdate()">
+            🔄 Kiểm tra bản mới
+          </button>
+          ${u.statusText ? `<div style="font-size:12px; font-weight:600; color:var(--muted);">${escapeHtml(u.statusText)}</div>` : ""}
+        </div>
+
+        ${u.latestRelease ? `
+          <div class="neo-card" style="background: var(--pink); display:flex; flex-direction:column; gap:8px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong style="font-size:14px;">Phiên bản mới ${escapeHtml(u.latestRelease.tag)}</strong>
+              <span class="neo-chip">14.2 MB</span>
+            </div>
+            <div style="font-size:12px; color:var(--muted); white-space:pre-line;">${escapeHtml(u.latestRelease.notes)}</div>
+            <button class="neo-btn" style="background: var(--mint);" onclick="simulateDownloadUpdate()">
+              ⬇ Tải & Cài đặt ngay
+            </button>
+          </div>
+        ` : ""}
+
+        <div style="font-size:12px; font-weight:800; cursor:pointer; padding:4px 0;"
+          onclick="state.update.showAdvanced=!state.update.showAdvanced; renderSettingsSheet(document.getElementById('sheetPanel'));">
+          ${u.showAdvanced ? "Ẩn cấu hình nâng cao ▲" : "Cấu hình nâng cao ▼"}
+        </div>
+
+        ${u.showAdvanced ? `
+          <input class="neo-input" type="text" value="${escapeHtml(u.repo)}" placeholder="Nguồn cập nhật (owner/repo)"
+            oninput="state.update.repo = this.value">
+        ` : ""}
+      `;
+    }
+
+    function simulateCheckUpdate() {
+      state.update.latestRelease = {
+        tag: "v1.0.4",
+        notes: "• Cải thiện API tải TikTok không logo\n• Thêm nút Chỉ tải sạch & sửa Safe Zone logo"
+      };
+      state.update.statusText = "Đã có phiên bản mới v1.0.4!";
+      updateSettingsButtonBadge();
+      renderSettingsSheet(document.getElementById("sheetPanel"));
+      showToast("Đã có phiên bản mới v1.0.4!");
+    }
+
+    function simulateDownloadUpdate() {
+      state.update.currentVersion = "1.0.4";
+      state.update.latestRelease = null;
+      state.update.statusText = "Bạn đang dùng bản mới nhất (v1.0.4)";
+      updateSettingsButtonBadge();
+      closeSheet();
+      showToast("Mô phỏng: Đã tải bản cập nhật & mở trình cài đặt!");
+    }
+
+    updateSummaryTiles();
+  </script>
+</body>
+</html>

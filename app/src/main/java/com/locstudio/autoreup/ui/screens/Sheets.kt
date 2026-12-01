@@ -1,0 +1,885 @@
+package com.locstudio.autoreup.ui.screens
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.locstudio.autoreup.data.model.AntiDupConfig
+import com.locstudio.autoreup.data.model.BrandConfig
+import com.locstudio.autoreup.data.model.CaptionConfig
+import com.locstudio.autoreup.data.model.ProcessedHistoryItem
+import com.locstudio.autoreup.data.model.WatermarkMode
+import com.locstudio.autoreup.data.model.WatermarkPosition
+import com.locstudio.autoreup.media.WatermarkBitmapFactory
+import com.locstudio.autoreup.publish.CaptionProcessor
+import com.locstudio.autoreup.ui.theme.NeoBrutalButton
+import com.locstudio.autoreup.ui.theme.NeoBrutalCard
+import com.locstudio.autoreup.ui.theme.NeoPalette
+import com.locstudio.autoreup.ui.theme.NeoTagChip
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.math.roundToInt
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AntiDupSettingsSheet(
+    config: AntiDupConfig,
+    onSave: (AntiDupConfig) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var local by remember(config) { mutableStateOf(config) }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = NeoPalette.CreamBg
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp, vertical = 8.dp)
+        ) {
+            Text(
+                text = "Bước 2 • Lách thuật toán",
+                style = MaterialTheme.typography.titleLarge
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+
+            NeoBrutalCard(containerColor = NeoPalette.LavenderBg) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Bật xử lý tránh trùng lặp", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Đổi tốc độ, zoom khung, chỉnh màu & xóa metadata",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Switch(
+                        checked = local.enabled,
+                        onCheckedChange = { local = local.copy(enabled = it) },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = NeoPalette.White,
+                            checkedTrackColor = NeoPalette.LavenderAccent
+                        )
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                NeoBrutalButton(
+                    text = "Chuẩn 1.03x",
+                    containerColor = NeoPalette.MintBg,
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        local = AntiDupConfig(
+                            enabled = true,
+                            speedMultiplier = 1.03f,
+                            zoomPercent = 102f,
+                            brightnessBoost = 3f,
+                            contrastBoost = 0.05f,
+                            saturationBoost = 2f
+                        )
+                    }
+                )
+                NeoBrutalButton(
+                    text = "Mạnh 1.06x",
+                    containerColor = NeoPalette.YellowBg,
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        local = AntiDupConfig(
+                            enabled = true,
+                            speedMultiplier = 1.06f,
+                            zoomPercent = 105f,
+                            brightnessBoost = 5f,
+                            contrastBoost = 0.08f,
+                            saturationBoost = 4f
+                        )
+                    }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            SliderControl(
+                label = "Tốc độ video + âm thanh",
+                valueText = String.format(Locale.US, "%.2fx", local.speedMultiplier),
+                value = local.speedMultiplier,
+                valueRange = 1.00f..1.15f,
+                accentColor = NeoPalette.LavenderAccent,
+                onValueChange = { local = local.copy(speedMultiplier = (it * 100f).roundToInt() / 100f) }
+            )
+            SliderControl(
+                label = "Zoom cắt viền trung tâm",
+                valueText = "${local.zoomPercent.roundToInt()}%",
+                value = local.zoomPercent,
+                valueRange = 100f..115f,
+                accentColor = NeoPalette.LavenderAccent,
+                onValueChange = { local = local.copy(zoomPercent = it.roundToInt().toFloat()) }
+            )
+            SliderControl(
+                label = "Chỉnh nhẹ ánh sáng",
+                valueText = "${if (local.brightnessBoost >= 0) "+" else ""}${local.brightnessBoost.roundToInt()}",
+                value = local.brightnessBoost,
+                valueRange = -15f..15f,
+                accentColor = NeoPalette.LavenderAccent,
+                onValueChange = { local = local.copy(brightnessBoost = it.roundToInt().toFloat()) }
+            )
+            SliderControl(
+                label = "Chỉnh nhẹ tương phản",
+                valueText = String.format(Locale.US, "%+.2f", local.contrastBoost),
+                value = local.contrastBoost,
+                valueRange = -0.20f..0.20f,
+                accentColor = NeoPalette.LavenderAccent,
+                onValueChange = { local = local.copy(contrastBoost = (it * 100f).roundToInt() / 100f) }
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+            NeoBrutalButton(
+                text = "Lưu cấu hình lách thuật toán",
+                containerColor = NeoPalette.MintBg,
+                onClick = {
+                    onSave(local)
+                    onDismiss()
+                }
+            )
+            Spacer(modifier = Modifier.height(22.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun BrandSettingsSheet(
+    config: BrandConfig,
+    onPickLogoPng: () -> Unit,
+    onSave: (BrandConfig) -> Unit,
+    onDismiss: () -> Unit
+) {
+    // Key on Unit so picking a PNG logo does not wipe unsaved edits in the open sheet.
+    var local by remember { mutableStateOf(config) }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    val logoBitmap: Bitmap? = remember(config.logoPath) {
+        WatermarkBitmapFactory.decodeSampledBitmap(config.logoPath, maxEdgePx = 256)
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = NeoPalette.CreamBg
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp, vertical = 8.dp)
+        ) {
+            Text(
+                text = "Bước 3 • Đóng nhãn thương hiệu",
+                style = MaterialTheme.typography.titleLarge
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Text("Chế độ hiển thị", style = MaterialTheme.typography.titleMedium)
+            Spacer(modifier = Modifier.height(6.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                WatermarkMode.entries.forEach { mode ->
+                    val selected = local.mode == mode
+                    NeoSelectableChip(
+                        text = mode.label,
+                        selected = selected,
+                        selectedColor = NeoPalette.PeachBg,
+                        onClick = { local = local.copy(mode = mode) }
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+            OutlinedTextField(
+                value = local.channelName,
+                onValueChange = { local = local.copy(channelName = it) },
+                label = { Text("Tên kênh / Watermark chữ") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = NeoPalette.Ink,
+                    unfocusedBorderColor = NeoPalette.Ink,
+                    focusedContainerColor = NeoPalette.White,
+                    unfocusedContainerColor = NeoPalette.White
+                )
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+            NeoBrutalCard(containerColor = NeoPalette.White, contentPadding = PaddingValues(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        if (logoBitmap != null) {
+                            Image(
+                                bitmap = logoBitmap.asImageBitmap(),
+                                contentDescription = "Logo PNG",
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier
+                                    .size(46.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(NeoPalette.SoftGray)
+                                    .border(1.5.dp, NeoPalette.Ink, RoundedCornerShape(8.dp))
+                                    .padding(4.dp)
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(46.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(NeoPalette.SoftGray)
+                                    .border(1.5.dp, NeoPalette.Ink, RoundedCornerShape(8.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Rounded.Image, contentDescription = null, tint = NeoPalette.Ink)
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column {
+                            Text("Logo PNG của kênh", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                text = if (logoBitmap != null) "Đã lưu PNG trên máy" else "Chưa chọn ảnh PNG",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                    NeoBrutalButton(
+                        text = "Chọn PNG",
+                        containerColor = NeoPalette.YellowBg,
+                        modifier = Modifier.width(120.dp),
+                        onClick = onPickLogoPng
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+            Text("Vị trí (Tối ưu Safe Zone TikTok/Shorts)", style = MaterialTheme.typography.titleMedium)
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SafeZonePreviewBox(
+                    selectedPosition = local.position,
+                    label = local.channelName.ifBlank { "LOGO" },
+                    opacityPercent = local.opacityPercent
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    WatermarkPosition.entries.forEach { pos ->
+                        NeoSelectableChip(
+                            text = pos.label,
+                            selected = local.position == pos,
+                            selectedColor = NeoPalette.MintBg,
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { local = local.copy(position = pos) }
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+            SliderControl(
+                label = "Độ mờ (Opacity)",
+                valueText = "${local.opacityPercent}%",
+                value = local.opacityPercent.toFloat(),
+                valueRange = 15f..100f,
+                accentColor = NeoPalette.PeachAccent,
+                onValueChange = { local = local.copy(opacityPercent = it.roundToInt()) }
+            )
+            SliderControl(
+                label = "Kích thước nhãn (% chiều rộng)",
+                valueText = "${local.scalePercent}%",
+                value = local.scalePercent.toFloat(),
+                valueRange = 12f..50f,
+                accentColor = NeoPalette.PeachAccent,
+                onValueChange = { local = local.copy(scalePercent = it.roundToInt()) }
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+            NeoBrutalButton(
+                text = "Lưu cấu hình thương hiệu",
+                containerColor = NeoPalette.PeachBg,
+                onClick = {
+                    onSave(local.copy(logoPath = config.logoPath))
+                    onDismiss()
+                }
+            )
+            Spacer(modifier = Modifier.height(22.dp))
+        }
+    }
+}
+
+@Composable
+private fun SafeZonePreviewBox(
+    selectedPosition: WatermarkPosition,
+    label: String,
+    opacityPercent: Int
+) {
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        modifier = Modifier
+            .width(96.dp)
+            .aspectRatio(9f / 16f)
+            .clip(shape)
+            .background(Color(0xFF1F2937))
+            .border(2.5.dp, NeoPalette.Ink, shape)
+            .padding(6.dp)
+    ) {
+        // Simulated right-side TikTok/Shorts interaction bar
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(top = 34.dp)
+                .width(12.dp)
+                .height(64.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(Color.White.copy(alpha = 0.16f))
+        )
+        // Simulated bottom caption safe zone
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth(0.75f)
+                .height(28.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(Color.White.copy(alpha = 0.16f))
+        )
+
+        val previewAlign = when (selectedPosition) {
+            WatermarkPosition.TOP_LEFT -> Alignment.TopStart
+            WatermarkPosition.TOP_RIGHT -> Alignment.TopEnd
+            WatermarkPosition.TOP_CENTER -> Alignment.TopCenter
+            WatermarkPosition.BOTTOM_LEFT_SAFE -> Alignment.BottomStart
+            WatermarkPosition.CENTER_SUBTLE -> Alignment.Center
+        }
+        val bottomPad = if (selectedPosition == WatermarkPosition.BOTTOM_LEFT_SAFE) 36.dp else 6.dp
+
+        Box(
+            modifier = Modifier
+                .align(previewAlign)
+                .padding(top = 8.dp, bottom = bottomPad)
+                .clip(RoundedCornerShape(6.dp))
+                .background(NeoPalette.YellowBg.copy(alpha = (opacityPercent / 100f).coerceIn(0.2f, 1f)))
+                .border(1.dp, NeoPalette.Ink, RoundedCornerShape(6.dp))
+                .padding(horizontal = 5.dp, vertical = 2.dp)
+        ) {
+            Text(
+                text = label.take(8),
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CaptionSettingsSheet(
+    config: CaptionConfig,
+    onSave: (CaptionConfig) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var local by remember(config) { mutableStateOf(config) }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    val previewText = remember(local) {
+        CaptionProcessor.buildFinalCaption(
+            rawTitle = "Bí kíp edit video siêu nhanh @tacgia_cu #fyp #tiktok #xuhuong",
+            config = local
+        )
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = NeoPalette.CreamBg
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp, vertical = 8.dp)
+        ) {
+            Text(
+                text = "Bước 4 • Lọc tiêu đề & Hashtag",
+                style = MaterialTheme.typography.titleLarge
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+
+            NeoBrutalCard(containerColor = NeoPalette.SkyBg, contentPadding = PaddingValues(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Xóa hết #hashtag cũ của video gốc", style = MaterialTheme.typography.titleMedium)
+                        Switch(
+                            checked = local.stripOldHashtags,
+                            onCheckedChange = { local = local.copy(stripOldHashtags = it) },
+                            colors = SwitchDefaults.colors(checkedTrackColor = NeoPalette.SkyAccent)
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Xóa luôn @tên_kênh cũ trong tiêu đề", style = MaterialTheme.typography.titleMedium)
+                        Switch(
+                            checked = local.stripMentions,
+                            onCheckedChange = { local = local.copy(stripMentions = it) },
+                            colors = SwitchDefaults.colors(checkedTrackColor = NeoPalette.SkyAccent)
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+            OutlinedTextField(
+                value = local.defaultHashtags,
+                onValueChange = { local = local.copy(defaultHashtags = it) },
+                label = { Text("Bộ hashtag mặc định của Lộc") },
+                placeholder = { Text("#shorts #tiktok #xuhuong #viral") },
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 2,
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = NeoPalette.Ink,
+                    unfocusedBorderColor = NeoPalette.Ink,
+                    focusedContainerColor = NeoPalette.White,
+                    unfocusedContainerColor = NeoPalette.White
+                )
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+            Text("Xem trước kết quả sau khi lọc:", style = MaterialTheme.typography.titleMedium)
+            Spacer(modifier = Modifier.height(6.dp))
+            NeoBrutalCard(containerColor = NeoPalette.White, contentPadding = PaddingValues(12.dp)) {
+                Text(text = previewText, style = MaterialTheme.typography.bodyMedium)
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+            NeoBrutalButton(
+                text = "Lưu bộ hashtag mặc định",
+                containerColor = NeoPalette.SkyBg,
+                onClick = {
+                    onSave(local.copy(defaultHashtags = CaptionProcessor.normalizeHashtags(local.defaultHashtags)))
+                    onDismiss()
+                }
+            )
+            Spacer(modifier = Modifier.height(22.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HistorySheet(
+    items: List<ProcessedHistoryItem>,
+    onSelect: (ProcessedHistoryItem) -> Unit,
+    onDelete: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val formatter = remember { SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = NeoPalette.CreamBg
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp, vertical = 8.dp)
+        ) {
+            Text(
+                text = "Video đã xử lý gần đây (${items.size})",
+                style = MaterialTheme.typography.titleLarge
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+
+            if (items.isEmpty()) {
+                NeoBrutalCard(containerColor = NeoPalette.PinkBg) {
+                    Text(
+                        text = "Chưa có video nào được render. Dán link TikTok ở màn hình chính để chạy ngay!",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items.forEach { item ->
+                        NeoBrutalCard(
+                            containerColor = NeoPalette.White,
+                            contentPadding = PaddingValues(12.dp),
+                            onClick = {
+                                onSelect(item)
+                                onDismiss()
+                            }
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        NeoTagChip(
+                                            text = formatter.format(Date(item.createdAtMillis)),
+                                            backgroundColor = NeoPalette.PinkBg
+                                        )
+                                        if (item.authorHandle.isNotBlank()) {
+                                            NeoTagChip(
+                                                text = "@${item.authorHandle}",
+                                                backgroundColor = NeoPalette.YellowBg
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        text = item.finalCaption.ifBlank { "(Không có tiêu đề)" },
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                IconButton(onClick = {
+                                    onSelect(item)
+                                    onDismiss()
+                                }) {
+                                    Icon(Icons.Rounded.Share, contentDescription = "Mở lại", tint = NeoPalette.Ink)
+                                }
+                                IconButton(onClick = { onDelete(item.id) }) {
+                                    Icon(Icons.Rounded.Delete, contentDescription = "Xóa", tint = NeoPalette.DangerRed)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(22.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AppSettingsSheet(
+    currentVersion: String,
+    autoRunOnShare: Boolean,
+    configuredRepo: String,
+    updateState: UpdateUiState,
+    onToggleAutoRunOnShare: (Boolean) -> Unit,
+    onCheckUpdate: (String) -> Unit,
+    onDownloadAndInstall: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var repoInput by remember { mutableStateOf(configuredRepo) }
+    var showAdvanced by remember { mutableStateOf(configuredRepo.isBlank()) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = NeoPalette.CreamBg
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Cài đặt ứng dụng",
+                    style = MaterialTheme.typography.titleLarge
+                )
+                NeoTagChip(text = "v$currentVersion", backgroundColor = NeoPalette.MintBg)
+            }
+
+            NeoBrutalCard(containerColor = NeoPalette.MintBg, contentPadding = PaddingValues(13.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text(
+                            text = "Tự chạy khi nhận Share từ TikTok",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            text = "Share link từ TikTok sang sẽ tự chạy luôn 4 bước, khỏi dán tay",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Switch(
+                        checked = autoRunOnShare,
+                        onCheckedChange = onToggleAutoRunOnShare,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = NeoPalette.White,
+                            checkedTrackColor = NeoPalette.MintAccent
+                        )
+                    )
+                }
+            }
+
+            NeoBrutalCard(containerColor = NeoPalette.White, contentPadding = PaddingValues(13.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = "Phiên bản & Cập nhật",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text(
+                                text = "Phiên bản hiện tại: v$currentVersion",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+
+                    NeoBrutalButton(
+                        text = if (updateState.checking) "Đang kiểm tra..." else "Kiểm tra bản mới",
+                        containerColor = NeoPalette.YellowBg,
+                        enabled = !updateState.checking && !updateState.downloading,
+                        onClick = { onCheckUpdate(repoInput) }
+                    )
+
+                    if (!updateState.statusText.isNullOrBlank()) {
+                        Text(
+                            text = updateState.statusText,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            }
+
+            val release = updateState.availableRelease
+            if (release != null) {
+                val sizeMb = String.format(Locale.US, "%.1f MB", release.apkSizeBytes / (1024f * 1024f))
+                NeoBrutalCard(containerColor = NeoPalette.PinkBg, contentPadding = PaddingValues(14.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Phiên bản mới ${release.tagName}",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            if (release.apkSizeBytes > 0) {
+                                NeoTagChip(text = sizeMb, backgroundColor = NeoPalette.White)
+                            }
+                        }
+                        if (release.releaseNotes.isNotBlank()) {
+                            Text(
+                                text = release.releaseNotes,
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 5,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (updateState.downloading) {
+                            LinearProgressIndicator(
+                                progress = { updateState.downloadProgress.coerceIn(0, 100) / 100f },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(10.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .border(1.5.dp, NeoPalette.Ink, RoundedCornerShape(6.dp)),
+                                color = NeoPalette.MintAccent,
+                                trackColor = NeoPalette.White
+                            )
+                            Text(
+                                text = "Đang tải bản cập nhật: ${updateState.downloadProgress}%",
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        } else {
+                            NeoBrutalButton(
+                                text = "Tải & Cài đặt ngay",
+                                containerColor = NeoPalette.MintBg,
+                                onClick = onDownloadAndInstall
+                            )
+                        }
+                    }
+                }
+            }
+
+            Text(
+                text = if (showAdvanced) "Ẩn cấu hình nâng cao ▲" else "Cấu hình nâng cao ▼",
+                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                modifier = Modifier
+                    .clickable { showAdvanced = !showAdvanced }
+                    .padding(vertical = 4.dp)
+            )
+
+            if (showAdvanced) {
+                OutlinedTextField(
+                    value = repoInput,
+                    onValueChange = { repoInput = it },
+                    label = { Text("Nguồn cập nhật (owner/repo)") },
+                    placeholder = { Text("vd: thaibinh/auto-upload") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = NeoPalette.Ink,
+                        unfocusedBorderColor = NeoPalette.Ink,
+                        focusedContainerColor = NeoPalette.White,
+                        unfocusedContainerColor = NeoPalette.White
+                    )
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun SliderControl(
+    label: String,
+    valueText: String,
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    accentColor: Color,
+    onValueChange: (Float) -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(text = label, style = MaterialTheme.typography.bodyMedium)
+            NeoTagChip(text = valueText, backgroundColor = NeoPalette.White)
+        }
+        Slider(
+            value = value.coerceIn(valueRange.start, valueRange.endInclusive),
+            onValueChange = onValueChange,
+            valueRange = valueRange,
+            colors = SliderDefaults.colors(
+                thumbColor = accentColor,
+                activeTrackColor = accentColor
+            )
+        )
+    }
+}
+
+@Composable
+private fun NeoSelectableChip(
+    text: String,
+    selected: Boolean,
+    selectedColor: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(10.dp)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(if (selected) selectedColor else NeoPalette.White, shape)
+            .border(2.dp, NeoPalette.Ink, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
