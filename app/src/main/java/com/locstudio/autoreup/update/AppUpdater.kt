@@ -31,6 +31,52 @@ class AppUpdater(private val context: Context) {
             pattern = "href\\s*=\\s*[\"']([^\"']*?/releases/download/[^\"']+?\\.apk)[\"']",
             options = setOf(RegexOption.IGNORE_CASE)
         )
+        private val MARKDOWN_LINK_REGEX = Regex("\\[([^\\]]+)]\\([^)]+\\)")
+        private val COMMIT_HASH_REGEX = Regex("\\b[0-9a-f]{7,40}\\b", RegexOption.IGNORE_CASE)
+        private val NOISE_LINE_PREFIXES = listOf(
+            "bản build tự động",
+            "mở app autoreup",
+            "full changelog",
+            "what's changed",
+            "new contributors"
+        )
+
+        internal fun sanitizeReleaseNotes(rawBody: String, tagName: String): String {
+            val cleanedLines = rawBody
+                .replace("\r\n", "\n")
+                .lineSequence()
+                .map { rawLine ->
+                    var line = rawLine.trim()
+                    line = MARKDOWN_LINK_REGEX.replace(line, "$1")
+                    line = line
+                        .replace("`", "")
+                        .replace("**", "")
+                        .replace("__", "")
+                        .trimStart('#', '*', '-', '•', ' ')
+                        .trim()
+                    if (line.startsWith("'") && line.endsWith("'") && line.length >= 2) {
+                        line = line.substring(1, line.length - 1).trim()
+                    }
+                    line
+                }
+                .filter { line ->
+                    if (line.isBlank()) return@filter false
+                    val lower = line.lowercase()
+                    if (NOISE_LINE_PREFIXES.any { lower.startsWith(it) }) return@filter false
+                    if (lower.startsWith("http://") || lower.startsWith("https://")) return@filter false
+                    if (COMMIT_HASH_REGEX.containsMatchIn(line) && lower.contains("commit")) return@filter false
+                    true
+                }
+                .distinct()
+                .take(3)
+                .toList()
+
+            if (cleanedLines.isEmpty()) {
+                val safeTag = tagName.ifBlank { "mới" }
+                return "Bản cập nhật $safeTag đã sẵn sàng. Bấm nút bên dưới để tải & cài đặt."
+            }
+            return cleanedLines.joinToString("\n").take(180).trim()
+        }
 
         internal fun parseWebLatestTag(responseBody: String, finalUrl: String): String {
             if (responseBody.isNotBlank()) {
@@ -157,7 +203,7 @@ class AppUpdater(private val context: Context) {
             CheckOutcome.UpdateAvailable(
                 AppReleaseInfo(
                     tagName = tagName,
-                    releaseNotes = apiJson.optCleanString("body"),
+                    releaseNotes = sanitizeReleaseNotes(apiJson.optCleanString("body"), tagName),
                     apkDownloadUrl = downloadUrl,
                     apkFileName = apkAsset.optCleanString("name").ifBlank { "AutoReup-update.apk" },
                     apkSizeBytes = apkAsset.optLong("size", 0L)
@@ -230,7 +276,7 @@ class AppUpdater(private val context: Context) {
         return CheckOutcome.UpdateAvailable(
             AppReleaseInfo(
                 tagName = tagName,
-                releaseNotes = "Phiên bản $tagName từ GitHub Releases.",
+                releaseNotes = sanitizeReleaseNotes("", tagName),
                 apkDownloadUrl = parsedAsset.downloadUrl,
                 apkFileName = parsedAsset.fileName,
                 apkSizeBytes = sizeBytes

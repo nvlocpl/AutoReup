@@ -16,6 +16,7 @@ import com.locstudio.autoreup.data.model.ReupSettings
 import com.locstudio.autoreup.data.model.WatermarkMode
 import com.locstudio.autoreup.data.model.WatermarkPosition
 import com.locstudio.autoreup.data.model.WatermarkStyle
+import com.locstudio.autoreup.data.model.WatermarkSubStyle
 import com.locstudio.autoreup.data.network.optCleanString
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -45,6 +46,7 @@ class SettingsRepository(private val context: Context) {
         val CHANNEL_NAME = stringPreferencesKey("brand_channel_name")
         val BRAND_SUBTEXT = stringPreferencesKey("brand_subtext")
         val BRAND_STYLE = stringPreferencesKey("brand_style")
+        val BRAND_SUB_STYLE = stringPreferencesKey("brand_sub_style")
         val LOGO_PATH = stringPreferencesKey("brand_logo_path")
         val BRAND_POSITION = stringPreferencesKey("brand_position")
         val BRAND_OPACITY = intPreferencesKey("brand_opacity")
@@ -75,6 +77,10 @@ class SettingsRepository(private val context: Context) {
             WatermarkStyle.entries.firstOrNull { it.name == raw }
         } ?: WatermarkStyle.NEON_3D_PURPLE
 
+        val subStyle = prefs[Keys.BRAND_SUB_STYLE]?.let { raw ->
+            WatermarkSubStyle.entries.firstOrNull { it.name == raw }
+        } ?: WatermarkSubStyle.NEON_BRUSH_GREEN
+
         ReupSettings(
             antiDup = AntiDupConfig(
                 enabled = prefs[Keys.ANTIDUP_ENABLED] ?: true,
@@ -89,6 +95,7 @@ class SettingsRepository(private val context: Context) {
                 channelName = prefs[Keys.CHANNEL_NAME] ?: "@LocShorts",
                 subText = prefs[Keys.BRAND_SUBTEXT] ?: "",
                 style = style,
+                subStyle = subStyle,
                 logoPath = prefs[Keys.LOGO_PATH]?.takeIf { File(it).exists() },
                 position = position,
                 opacityPercent = prefs[Keys.BRAND_OPACITY] ?: 85,
@@ -121,6 +128,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.CHANNEL_NAME] = config.channelName
             prefs[Keys.BRAND_SUBTEXT] = config.subText
             prefs[Keys.BRAND_STYLE] = config.style.name
+            prefs[Keys.BRAND_SUB_STYLE] = config.subStyle.name
             if (config.logoPath != null) {
                 prefs[Keys.LOGO_PATH] = config.logoPath
             } else {

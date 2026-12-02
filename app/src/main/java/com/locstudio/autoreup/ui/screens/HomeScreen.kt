@@ -484,11 +484,16 @@ fun HomeScreen(viewModel: MainViewModel) {
             }
 
             val brand = state.settings.brand
+            val brandStyleTag = if (brand.subText.isNotBlank()) {
+                "${brand.style.label} + ${brand.subStyle.label}"
+            } else {
+                brand.style.label
+            }
             val brandSummary = when (brand.mode) {
                 WatermarkMode.OFF -> "Đang tắt nhãn"
-                WatermarkMode.TEXT -> "${brand.style.label} • ${brand.channelName} • Mờ ${brand.opacityPercent}%"
+                WatermarkMode.TEXT -> "$brandStyleTag • ${brand.channelName} • Mờ ${brand.opacityPercent}%"
                 WatermarkMode.LOGO -> "Logo PNG • ${brand.position.shortLabel}"
-                WatermarkMode.BOTH -> "Logo + ${brand.style.label} • ${brand.channelName}"
+                WatermarkMode.BOTH -> "Logo + $brandStyleTag • ${brand.channelName}"
             }
 
             val caption = state.settings.caption

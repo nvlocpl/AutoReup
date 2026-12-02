@@ -5,7 +5,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,10 +20,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Image
@@ -50,6 +52,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -68,6 +71,7 @@ import com.locstudio.autoreup.data.model.ProcessedVideo
 import com.locstudio.autoreup.data.model.WatermarkMode
 import com.locstudio.autoreup.data.model.WatermarkPosition
 import com.locstudio.autoreup.data.model.WatermarkStyle
+import com.locstudio.autoreup.data.model.WatermarkSubStyle
 import com.locstudio.autoreup.media.WatermarkBitmapFactory
 import com.locstudio.autoreup.publish.CaptionProcessor
 import com.locstudio.autoreup.ui.theme.NeoBrutalButton
@@ -271,13 +275,20 @@ fun BrandSettingsSheet(
             OutlinedTextField(
                 value = local.channelName,
                 onValueChange = { local = local.copy(channelName = it) },
-                label = { Text("Dòng chữ chính (Tên kênh / Tem)") },
+                label = { Text("Dòng chữ chính (Tên kênh / 1 dòng)") },
                 placeholder = {
                     Text(
                         "vd: @TenKenh hoặc chữ muốn gắn",
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                },
+                trailingIcon = {
+                    if (local.channelName.isNotEmpty()) {
+                        IconButton(onClick = { local = local.copy(channelName = "") }) {
+                            Icon(Icons.Rounded.Clear, contentDescription = "Xóa chữ chính", tint = NeoPalette.Ink)
+                        }
+                    }
                 },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
@@ -290,17 +301,41 @@ fun BrandSettingsSheet(
                 )
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(10.dp))
+            val hasSubLine = local.subText.isNotBlank()
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Chế độ chữ:",
+                    style = MaterialTheme.typography.titleMedium
+                )
+                NeoTagChip(
+                    text = if (hasSubLine) "2 dòng • Trên + Dưới" else "1 dòng • ${WatermarkStyle.entries.size} kiểu",
+                    backgroundColor = if (hasSubLine) NeoPalette.MintBg else NeoPalette.SkyBg
+                )
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
             OutlinedTextField(
                 value = local.subText,
                 onValueChange = { local = local.copy(subText = it) },
-                label = { Text("Dòng chữ phụ bên dưới (tùy chọn)") },
+                label = { Text("Dòng chữ phụ bên dưới (bỏ trống = 1 dòng)") },
                 placeholder = {
                     Text(
-                        "vd: khẩu hiệu ngắn (bỏ trống nếu dùng 1 dòng)",
+                        "vd: mỗi ngày (để trống để dùng tem 1 dòng)",
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                },
+                trailingIcon = {
+                    if (hasSubLine) {
+                        IconButton(onClick = { local = local.copy(subText = "") }) {
+                            Icon(Icons.Rounded.Clear, contentDescription = "Xóa dòng phụ dùng 1 dòng", tint = NeoPalette.Ink)
+                        }
+                    }
                 },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
@@ -315,29 +350,37 @@ fun BrandSettingsSheet(
 
             if (local.mode != WatermarkMode.OFF) {
                 Spacer(modifier = Modifier.height(12.dp))
+                val activePreviewTag = if (hasSubLine) {
+                    "${local.style.label} + ${local.subStyle.label}"
+                } else {
+                    local.style.label
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Chọn mẫu tem chữ (xem trước)",
+                        text = "Xem trước thực tế",
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.weight(1f).padding(end = 8.dp)
                     )
-                    NeoTagChip(
-                        text = local.style.label,
-                        backgroundColor = NeoPalette.PeachBg
-                    )
+                    Box(modifier = Modifier.widthIn(max = 200.dp)) {
+                        NeoTagChip(
+                            text = activePreviewTag,
+                            backgroundColor = NeoPalette.PeachBg
+                        )
+                    }
                 }
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // Large real-time preview of user's current text + selected template
-                val heroPreviewBitmap = remember(local.channelName, local.subText, local.style) {
+                // Large real-time preview combining current line(s), style, sub-style, and opacity
+                val heroPreviewBitmap = remember(local.channelName, local.subText, local.style, local.subStyle) {
                     WatermarkBitmapFactory.createStylePreviewBitmap(
                         mainText = local.channelName,
                         subText = local.subText,
                         style = local.style,
+                        subStyle = local.subStyle,
                         targetWidth = 420,
                         context = context
                     )
@@ -345,7 +388,7 @@ fun BrandSettingsSheet(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(92.dp)
+                        .height(94.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .background(
                             Brush.linearGradient(
@@ -362,74 +405,102 @@ fun BrandSettingsSheet(
                 ) {
                     Image(
                         bitmap = heroPreviewBitmap.asImageBitmap(),
-                        contentDescription = local.style.label,
+                        contentDescription = activePreviewTag,
                         contentScale = ContentScale.Fit,
                         alpha = (local.opacityPercent.coerceIn(15, 100) / 100f),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(12.dp))
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Kiểu chữ dòng trên / 1 dòng (${WatermarkStyle.entries.size})",
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp)
+                    )
+                    NeoTagChip(
+                        text = local.style.label,
+                        backgroundColor = NeoPalette.PeachBg
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+
+                val topPreviewText = local.channelName.ifBlank { "Tên Kênh" }
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    WatermarkStyle.entries.forEach { styleOption ->
+                    items(WatermarkStyle.entries, key = { it.name }) { styleOption ->
                         val isSelected = local.style == styleOption
-                        val thumbBitmap = remember(local.channelName, local.subText, styleOption) {
+                        val thumbBitmap = remember(topPreviewText, styleOption) {
                             WatermarkBitmapFactory.createStylePreviewBitmap(
-                                mainText = local.channelName,
-                                subText = local.subText,
+                                mainText = topPreviewText,
+                                subText = "",
                                 style = styleOption,
-                                targetWidth = 260,
+                                subStyle = local.subStyle,
+                                targetWidth = 240,
                                 context = context
                             )
                         }
-                        NeoBrutalCard(
-                            containerColor = if (isSelected) NeoPalette.PeachBg else NeoPalette.White,
-                            borderColor = NeoPalette.Ink,
-                            borderWidth = if (isSelected) 3.dp else 2.dp,
-                            shadowOffset = if (isSelected) 4.dp else 2.dp,
-                            cornerRadius = 12.dp,
-                            contentPadding = PaddingValues(8.dp),
-                            modifier = Modifier.width(154.dp),
+                        StylePreviewOptionCard(
+                            thumbBitmap = thumbBitmap,
+                            title = styleOption.label,
+                            badgeText = if (isSelected) "✓ Đang chọn" else styleOption.badgeTag,
+                            isSelected = isSelected,
+                            selectedCardColor = NeoPalette.PeachBg,
                             onClick = { local = local.copy(style = styleOption) }
-                        ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(60.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(Color(0xFF111827))
-                                        .padding(4.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Image(
-                                        bitmap = thumbBitmap.asImageBitmap(),
-                                        contentDescription = styleOption.label,
-                                        contentScale = ContentScale.Fit,
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                }
-                                Text(
-                                    text = styleOption.label,
-                                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                NeoTagChip(
-                                    text = if (isSelected) "✓ Đang chọn" else styleOption.badgeTag,
-                                    backgroundColor = if (isSelected) NeoPalette.MintBg else NeoPalette.SoftGray
-                                )
-                            }
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Kiểu chữ dòng dưới (${WatermarkSubStyle.entries.size})",
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp)
+                    )
+                    NeoTagChip(
+                        text = if (hasSubLine) local.subStyle.label else "Nhập dòng phụ để dùng",
+                        backgroundColor = if (hasSubLine) NeoPalette.MintBg else NeoPalette.SoftGray
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+
+                val bottomPreviewText = local.subText.ifBlank { "mỗi ngày" }
+                LazyRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .alpha(if (hasSubLine) 1f else 0.78f),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(WatermarkSubStyle.entries, key = { it.name }) { subOption ->
+                        val isSelected = local.subStyle == subOption
+                        val thumbBitmap = remember(bottomPreviewText, subOption) {
+                            WatermarkBitmapFactory.createSubStylePreviewBitmap(
+                                subText = bottomPreviewText,
+                                subStyle = subOption,
+                                targetWidth = 220,
+                                context = context
+                            )
                         }
+                        StylePreviewOptionCard(
+                            thumbBitmap = thumbBitmap,
+                            title = subOption.label,
+                            badgeText = if (isSelected) "✓ Đang chọn" else subOption.badgeTag,
+                            isSelected = isSelected,
+                            selectedCardColor = NeoPalette.MintBg,
+                            onClick = { local = local.copy(subStyle = subOption) }
+                        )
                     }
                 }
             }
@@ -1134,7 +1205,7 @@ fun AppSettingsSheet(
                             Text(
                                 text = release.releaseNotes,
                                 style = MaterialTheme.typography.bodySmall,
-                                maxLines = 5,
+                                maxLines = 3,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -1256,5 +1327,59 @@ private fun NeoSelectableChip(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
+    }
+}
+
+@Composable
+private fun StylePreviewOptionCard(
+    thumbBitmap: Bitmap,
+    title: String,
+    badgeText: String,
+    isSelected: Boolean,
+    selectedCardColor: Color,
+    onClick: () -> Unit
+) {
+    NeoBrutalCard(
+        containerColor = if (isSelected) selectedCardColor else NeoPalette.White,
+        borderColor = NeoPalette.Ink,
+        borderWidth = if (isSelected) 3.dp else 2.dp,
+        shadowOffset = if (isSelected) 4.dp else 2.dp,
+        cornerRadius = 12.dp,
+        contentPadding = PaddingValues(8.dp),
+        modifier = Modifier.width(142.dp),
+        onClick = onClick
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(58.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color(0xFF111827))
+                    .padding(4.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    bitmap = thumbBitmap.asImageBitmap(),
+                    contentDescription = title,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            NeoTagChip(
+                text = badgeText,
+                backgroundColor = if (isSelected) NeoPalette.MintBg else NeoPalette.SoftGray
+            )
+        }
     }
 }

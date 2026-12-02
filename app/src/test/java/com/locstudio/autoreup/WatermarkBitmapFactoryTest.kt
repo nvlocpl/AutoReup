@@ -1,6 +1,7 @@
 package com.locstudio.autoreup
 
 import com.locstudio.autoreup.data.model.WatermarkStyle
+import com.locstudio.autoreup.data.model.WatermarkSubStyle
 import com.locstudio.autoreup.media.WatermarkBitmapFactory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -36,9 +37,13 @@ class WatermarkBitmapFactoryTest {
     }
 
     @Test
-    fun `exposes multiple watermark styles for live preview selection`() {
-        assertTrue(WatermarkStyle.entries.size >= 5)
+    fun `exposes diverse main and sub watermark styles for live preview selection`() {
+        assertTrue(WatermarkStyle.entries.size >= 12)
+        assertTrue(WatermarkSubStyle.entries.size >= 7)
         assertTrue(WatermarkStyle.entries.any { it == WatermarkStyle.NEON_3D_PURPLE })
         assertTrue(WatermarkStyle.entries.any { it == WatermarkStyle.GOLD_METALLIC_3D })
+        assertTrue(WatermarkStyle.entries.any { it == WatermarkStyle.STREET_GRAFFITI })
+        assertTrue(WatermarkSubStyle.entries.any { it == WatermarkSubStyle.NEON_BRUSH_GREEN })
+        assertTrue(WatermarkSubStyle.entries.any { it == WatermarkSubStyle.SUBTITLE_BADGE })
     }
 }

@@ -8,11 +8,31 @@ enum class WatermarkMode(val label: String) {
 }
 
 enum class WatermarkStyle(val label: String, val badgeTag: String) {
-    NEON_3D_PURPLE("3D Tím Xanh", "Nổi bật"),
-    NEON_CYAN_PINK("Neon Phát Sáng", "TikTok"),
-    GOLD_METALLIC_3D("Gold Ánh Kim", "3D Đậm"),
+    NEON_3D_PURPLE("3D Tím Xanh", "3D Đậm"),
+    FIRE_3D_BLOCK("3D Lửa Cháy", "Rực lửa"),
+    NEON_CYAN_PINK("Neon Cyber", "TikTok"),
+    GOLD_METALLIC_3D("Gold Hoàng Gia", "Sang trọng"),
+    STREET_GRAFFITI("Graffiti Phố", "Đường phố"),
+    BUBBLE_POP("Tròn Nổi Bật", "Cute Pop"),
+    SCRIPT_NEON("Thư Pháp Uốn", "Cọ mềm"),
+    PATTAYA_GLOW("Cọ Phát Sáng", "Xanh băng"),
+    ELEGANT_SIGNATURE("Chữ Ký Đậm", "Nghệ thuật"),
+    CUTE_MALI("Viết Tay Cute", "Dễ thương"),
+    SPORT_ITALIC("Nghiêng Tốc Độ", "Thể thao"),
     CLEAN_MINIMAL("Trắng Tối Giản", "Sạch nét"),
-    NEO_PILL("Nhãn Đóng Khung", "Cổ điển")
+    NEO_PILL("Tem Đóng Khung", "Nền tối"),
+    RETRO_SLAB_STAMP("Biển Hiệu Đỏ", "Đóng dấu")
+}
+
+enum class WatermarkSubStyle(val label: String, val badgeTag: String) {
+    NEON_BRUSH_GREEN("Cọ Neon Xanh", "Cọ mềm"),
+    PATTAYA_CYAN("Cọ Phát Sáng", "Xanh băng"),
+    MARKER_SUNSET("Bút Lông Nghệ", "Hoàng hôn"),
+    CUTE_HANDWRITTEN("Viết Tay Cute", "Dễ thương"),
+    ELEGANT_CURSIVE("Chữ Ký Thanh", "Sang trọng"),
+    GRAFFITI_TAG("Ký Đường Phố", "Đường phố"),
+    TECH_MONO_TAG("Thẻ Công Nghệ", "Hiện đại"),
+    SUBTITLE_BADGE("Tem Nền Tối", "Dễ đọc")
 }
 
 enum class WatermarkPosition(
@@ -79,6 +99,7 @@ data class BrandConfig(
     val channelName: String = "@LocShorts",
     val subText: String = "",
     val style: WatermarkStyle = WatermarkStyle.NEON_3D_PURPLE,
+    val subStyle: WatermarkSubStyle = WatermarkSubStyle.NEON_BRUSH_GREEN,
     val logoPath: String? = null,
     val position: WatermarkPosition = WatermarkPosition.TOP_LEFT,
     val opacityPercent: Int = 85,

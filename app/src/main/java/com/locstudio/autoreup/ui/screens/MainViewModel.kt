@@ -542,13 +542,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             runCatching { settingsRepo.updateBrand(config) }
                 .onSuccess {
+                    val styleDesc = if (config.subText.isNotBlank()) {
+                        "${config.style.label} + ${config.subStyle.label}"
+                    } else {
+                        "${config.style.label} (1 dòng)"
+                    }
                     val summary = when (config.mode) {
                         com.locstudio.autoreup.data.model.WatermarkMode.OFF -> "Đang tắt đóng nhãn"
                         com.locstudio.autoreup.data.model.WatermarkMode.TEXT ->
-                            "${config.style.label} (${config.channelName.ifBlank { "Chưa nhập chữ" }})"
+                            "$styleDesc (${config.channelName.ifBlank { "Chưa nhập chữ" }})"
                         com.locstudio.autoreup.data.model.WatermarkMode.LOGO -> "Logo PNG"
                         com.locstudio.autoreup.data.model.WatermarkMode.BOTH ->
-                            "Logo + ${config.style.label}"
+                            "Logo + $styleDesc"
                     }
                     reportAction("✓ Đã lưu Thương hiệu: $summary")
                 }
@@ -717,7 +722,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             downloading = false,
                             downloadProgress = 100,
                             statusText = if (needsPerm) {
-                                "Cấp quyền 'Cài ứng dụng không xác định' để tiếp tục"
+                                "Cấp quyền Cài ứng dụng không xác định để tiếp tục"
                             } else {
                                 "Đã tải xong! Đang mở trình cài đặt..."
                             },

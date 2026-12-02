@@ -54,4 +54,28 @@ class AppUpdaterParserTest {
             )
         )
     }
+
+    @Test
+    fun `sanitizes noisy markdown commit release notes into concise plain text`() {
+        val rawGitHubBody = """
+            Bản build tự động #8 từ commit `d34356749f7064e4510fac272d9ed18b0ea80e0c`.
+            Mở app AutoReup trên điện thoại -> bấm **Cài đặt** -> **Kiểm tra bản mới** để tải & cập nhật trực tiếp.
+
+
+            **Full Changelog**: https://github.com/nvlocpl/AutoReup/compare/v1.0.7...v1.0.8
+        """.trimIndent()
+
+        val sanitizedFallback = AppUpdater.sanitizeReleaseNotes(rawGitHubBody, "v1.0.8")
+        assertEquals(
+            "Bản cập nhật v1.0.8 đã sẵn sàng. Bấm nút bên dưới để tải & cài đặt.",
+            sanitizedFallback
+        )
+
+        val customBody = "## What's Changed\n* Bổ sung `14 kiểu chữ` **thương hiệu**\n'Tối ưu xử lý video'"
+        val sanitizedCustom = AppUpdater.sanitizeReleaseNotes(customBody, "v1.0.9")
+        assertEquals(
+            "Bổ sung 14 kiểu chữ thương hiệu\nTối ưu xử lý video",
+            sanitizedCustom
+        )
+    }
 }
