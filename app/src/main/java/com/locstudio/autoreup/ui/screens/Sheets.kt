@@ -71,6 +71,7 @@ import com.locstudio.autoreup.data.model.BrandConfig
 import com.locstudio.autoreup.data.model.CaptionConfig
 import com.locstudio.autoreup.data.model.ProcessedHistoryItem
 import com.locstudio.autoreup.data.model.ProcessedVideo
+import com.locstudio.autoreup.data.model.VideoFramingMode
 import com.locstudio.autoreup.data.model.WatermarkMode
 import com.locstudio.autoreup.data.model.WatermarkPosition
 import com.locstudio.autoreup.data.model.WatermarkStyle
@@ -88,14 +89,16 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AntiDupSettingsSheet(
     config: AntiDupConfig,
-    onSave: (AntiDupConfig) -> Unit,
+    framingMode: VideoFramingMode,
+    onSave: (AntiDupConfig, VideoFramingMode) -> Unit,
     onDismiss: () -> Unit
 ) {
     var local by remember(config) { mutableStateOf(config) }
+    var localFraming by remember(framingMode) { mutableStateOf(framingMode) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
@@ -210,11 +213,34 @@ fun AntiDupSettingsSheet(
             )
 
             Spacer(modifier = Modifier.height(10.dp))
+
+            Text("Chuẩn khung hình 1080x1920 (YouTube & TikTok)", style = MaterialTheme.typography.titleMedium)
+            Spacer(modifier = Modifier.height(6.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                VideoFramingMode.entries.forEach { modeOption ->
+                    NeoSelectableChip(
+                        text = modeOption.label,
+                        selected = localFraming == modeOption,
+                        selectedColor = NeoPalette.SkyBg,
+                        onClick = { localFraming = modeOption }
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = localFraming.description,
+                style = MaterialTheme.typography.bodySmall
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
             NeoBrutalButton(
                 text = "Lưu cấu hình lách thuật toán",
                 containerColor = NeoPalette.MintBg,
                 onClick = {
-                    onSave(local)
+                    onSave(local, localFraming)
                     onDismiss()
                 }
             )
@@ -227,7 +253,9 @@ fun AntiDupSettingsSheet(
 @Composable
 fun BrandSettingsSheet(
     config: BrandConfig,
+    framingMode: VideoFramingMode = VideoFramingMode.SMART_BLUR_DUAL,
     activeVideoSourcePath: String? = null,
+    onSelectFramingMode: (VideoFramingMode) -> Unit = {},
     onPickLogoPng: () -> Unit,
     onSave: (BrandConfig) -> Unit,
     onDismiss: () -> Unit
@@ -655,10 +683,14 @@ fun BrandSettingsSheet(
     if (showPositionDragDialog) {
         WatermarkPositionEditorDialog(
             brand = local.copy(logoPath = config.logoPath),
+            framingMode = framingMode,
             sourceVideoPath = activeVideoSourcePath,
             hasLoadedVideo = false,
-            onConfirm = { edited ->
+            onConfirm = { edited, newFraming ->
                 local = edited
+                if (newFraming != framingMode) {
+                    onSelectFramingMode(newFraming)
+                }
                 showPositionDragDialog = false
             },
             onDismiss = { showPositionDragDialog = false }

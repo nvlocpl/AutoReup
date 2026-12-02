@@ -16,6 +16,7 @@ import com.locstudio.autoreup.data.model.ProcessedHistoryItem
 import com.locstudio.autoreup.data.model.ProcessedVideo
 import com.locstudio.autoreup.data.model.PublishTarget
 import com.locstudio.autoreup.data.model.ReupSettings
+import com.locstudio.autoreup.data.model.VideoFramingMode
 import com.locstudio.autoreup.data.network.TikTokUrlParser
 import com.locstudio.autoreup.media.MediaStorageHelper
 import com.locstudio.autoreup.publish.CaptionProcessor
@@ -371,14 +372,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun applyBrandPositionAndReprocess(updatedBrand: BrandConfig, triggerReprocess: Boolean) {
+    fun applyBrandPositionAndReprocess(
+        updatedBrand: BrandConfig,
+        updatedFramingMode: VideoFramingMode? = null,
+        triggerReprocess: Boolean
+    ) {
         viewModelScope.launch {
-            runCatching { settingsRepo.updateBrand(updatedBrand) }
+            runCatching {
+                settingsRepo.updateBrand(updatedBrand)
+                if (updatedFramingMode != null) {
+                    settingsRepo.setFramingMode(updatedFramingMode)
+                }
+            }
                 .onSuccess {
                     if (triggerReprocess) {
                         reprocessCurrentVideo()
                     } else {
-                        reportAction("✓ Đã lưu vị trí nhãn thương hiệu!")
+                        reportAction("✓ Đã lưu vị trí nhãn & khung hình!")
                     }
                 }
                 .onFailure { err ->
@@ -402,6 +412,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             inputFilePath = preservedSource.absolutePath,
             antiDup = settings.antiDup,
             brand = settings.brand,
+            framingMode = settings.framingMode,
             onProgress = { pct ->
                 _uiState.update { it.copy(progressPercent = pct) }
             }
@@ -581,16 +592,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun updateAntiDup(config: AntiDupConfig) {
+    fun updateAntiDup(config: AntiDupConfig, framingMode: VideoFramingMode) {
         viewModelScope.launch {
-            runCatching { settingsRepo.updateAntiDup(config) }
+            runCatching {
+                settingsRepo.updateAntiDup(config)
+                settingsRepo.setFramingMode(framingMode)
+            }
                 .onSuccess {
                     val detail = if (config.enabled) {
                         String.format(Locale.US, "%.2fx • Zoom %d%%", config.speedMultiplier, config.zoomPercent.toInt())
                     } else {
-                        "Đang tắt"
+                        "Đang tắt lách"
                     }
-                    reportAction("✓ Đã lưu Lách thuật toán ($detail)")
+                    reportAction("✓ Đã lưu Lách ($detail) • ${framingMode.label}")
                 }
                 .onFailure { err ->
                     reportAction("✕ Lưu Lách thuật toán thất bại: ${err.message}", isError = true)

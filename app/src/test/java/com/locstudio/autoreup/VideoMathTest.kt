@@ -1,9 +1,11 @@
 package com.locstudio.autoreup
 
 import com.locstudio.autoreup.data.model.BrandConfig
+import com.locstudio.autoreup.data.model.VideoFramingMode
 import com.locstudio.autoreup.data.model.WatermarkPosition
 import com.locstudio.autoreup.media.VideoMath
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -77,5 +79,39 @@ class VideoMathTest {
         assertEquals(1920, ultraTall.innerHeightPx)
         assertEquals(720, ultraTall.innerWidthPx)
         assertTrue(ultraTall.innerWidthPx <= 900)
+        assertFalse(ultraTall.useBlurBackground)
+    }
+
+    @Test
+    fun `smart dual framing applies blur cushion for 9_16 and aspect-locked blur for other ratios`() {
+        val vertical = VideoMath.computeShortsFramingLayout(1080, 1920, VideoFramingMode.SMART_BLUR_DUAL)
+        assertEquals(1080, vertical.outputWidth)
+        assertEquals(1920, vertical.outputHeight)
+        assertEquals(972, vertical.innerWidthPx)
+        assertEquals(1728, vertical.innerHeightPx)
+        assertTrue(vertical.useBlurBackground)
+        assertFalse(vertical.isFullBleed)
+
+        val portrait34 = VideoMath.computeShortsFramingLayout(1080, 1528, VideoFramingMode.SMART_BLUR_DUAL)
+        assertEquals(950, portrait34.innerWidthPx)
+        assertEquals(1344, portrait34.innerHeightPx)
+        assertTrue(portrait34.useBlurBackground)
+
+        val square = VideoMath.computeShortsFramingLayout(1080, 1080, VideoFramingMode.SMART_BLUR_DUAL)
+        assertEquals(950, square.innerWidthPx)
+        assertEquals(950, square.innerHeightPx)
+        assertTrue(square.useBlurBackground)
+
+        val full916 = VideoMath.computeShortsFramingLayout(720, 1280, VideoFramingMode.FULL_9_16_BLUR_OTHERS)
+        assertTrue(full916.isFullBleed)
+        assertFalse(full916.useBlurBackground)
+        assertEquals(1080, full916.innerWidthPx)
+        assertEquals(1920, full916.innerHeightPx)
+
+        val fullLandscape = VideoMath.computeShortsFramingLayout(1920, 1080, VideoFramingMode.FULL_9_16_BLUR_OTHERS)
+        assertFalse(fullLandscape.isFullBleed)
+        assertTrue(fullLandscape.useBlurBackground)
+        assertEquals(980, fullLandscape.innerWidthPx)
+        assertEquals(551, fullLandscape.innerHeightPx)
     }
 }

@@ -13,6 +13,7 @@ import com.locstudio.autoreup.data.model.BrandConfig
 import com.locstudio.autoreup.data.model.CaptionConfig
 import com.locstudio.autoreup.data.model.ProcessedHistoryItem
 import com.locstudio.autoreup.data.model.ReupSettings
+import com.locstudio.autoreup.data.model.VideoFramingMode
 import com.locstudio.autoreup.data.model.WatermarkMode
 import com.locstudio.autoreup.data.model.WatermarkPosition
 import com.locstudio.autoreup.data.model.WatermarkStyle
@@ -60,6 +61,7 @@ class SettingsRepository(private val context: Context) {
 
         val AUTO_RUN_ON_SHARE = booleanPreferencesKey("auto_run_on_share")
         val UPDATE_REPO_SLUG = stringPreferencesKey("update_repo_slug")
+        val FRAMING_MODE = stringPreferencesKey("video_framing_mode")
     }
 
     private val historyFile = File(context.filesDir, "history.json")
@@ -82,6 +84,10 @@ class SettingsRepository(private val context: Context) {
         val subStyle = prefs[Keys.BRAND_SUB_STYLE]?.let { raw ->
             WatermarkSubStyle.entries.firstOrNull { it.name == raw }
         } ?: WatermarkSubStyle.NEON_BRUSH_GREEN
+
+        val framingMode = prefs[Keys.FRAMING_MODE]?.let { raw ->
+            VideoFramingMode.entries.firstOrNull { it.name == raw }
+        } ?: VideoFramingMode.SMART_BLUR_DUAL
 
         ReupSettings(
             antiDup = AntiDupConfig(
@@ -110,6 +116,7 @@ class SettingsRepository(private val context: Context) {
                 stripMentions = prefs[Keys.STRIP_MENTIONS] ?: false,
                 defaultHashtags = prefs[Keys.DEFAULT_HASHTAGS] ?: "#shorts #tiktok #xuhuong #viral"
             ),
+            framingMode = framingMode,
             autoRunOnShare = prefs[Keys.AUTO_RUN_ON_SHARE] ?: true,
             updateRepoSlug = prefs[Keys.UPDATE_REPO_SLUG] ?: ""
         )
@@ -163,6 +170,12 @@ class SettingsRepository(private val context: Context) {
     suspend fun setUpdateRepoSlug(repoSlug: String) {
         context.dataStore.edit { prefs ->
             prefs[Keys.UPDATE_REPO_SLUG] = repoSlug.trim()
+        }
+    }
+
+    suspend fun setFramingMode(mode: VideoFramingMode) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.FRAMING_MODE] = mode.name
         }
     }
 

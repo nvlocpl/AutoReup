@@ -474,16 +474,21 @@ fun HomeScreen(viewModel: MainViewModel) {
             )
 
             val antiDup = state.settings.antiDup
+            val framingShort = when (state.settings.framingMode) {
+                com.locstudio.autoreup.data.model.VideoFramingMode.SMART_BLUR_DUAL -> "Nền mờ YT+TT"
+                com.locstudio.autoreup.data.model.VideoFramingMode.FULL_9_16_BLUR_OTHERS -> "Tràn viền 9:16"
+                com.locstudio.autoreup.data.model.VideoFramingMode.SAFE_BLACK_BOX -> "Khung đen 900px"
+            }
             val antiDupSummary = if (antiDup.enabled) {
                 String.format(
                     Locale.US,
-                    "%.2fx • Zoom %d%% • Sáng %+d",
+                    "%.2fx • Zoom %d%% • %s",
                     antiDup.speedMultiplier,
                     antiDup.zoomPercent.toInt(),
-                    antiDup.brightnessBoost.toInt()
+                    framingShort
                 )
             } else {
-                "Đang tắt — Bấm để bật"
+                "Tắt lách • $framingShort"
             }
 
             val brand = state.settings.brand
@@ -645,6 +650,7 @@ fun HomeScreen(viewModel: MainViewModel) {
         )
         ActiveSheet.ANTIDUP -> AntiDupSettingsSheet(
             config = state.settings.antiDup,
+            framingMode = state.settings.framingMode,
             onSave = viewModel::updateAntiDup,
             onDismiss = { activeSheet = ActiveSheet.NONE }
         )
@@ -653,7 +659,11 @@ fun HomeScreen(viewModel: MainViewModel) {
                 ?: state.downloadedVideo?.localFilePath?.takeIf { it.isNotBlank() && File(it).exists() }
             BrandSettingsSheet(
                 config = state.settings.brand,
+                framingMode = state.settings.framingMode,
                 activeVideoSourcePath = activeCleanSource,
+                onSelectFramingMode = { mode ->
+                    viewModel.updateAntiDup(state.settings.antiDup, mode)
+                },
                 onPickLogoPng = { logoPickerLauncher.launch(arrayOf("image/png", "image/*")) },
                 onSave = viewModel::updateBrand,
                 onDismiss = { activeSheet = ActiveSheet.NONE }
@@ -753,12 +763,14 @@ fun HomeScreen(viewModel: MainViewModel) {
             ?: state.downloadedVideo?.localFilePath?.takeIf { it.isNotBlank() && File(it).exists() }
         WatermarkPositionEditorDialog(
             brand = state.settings.brand,
+            framingMode = state.settings.framingMode,
             sourceVideoPath = cleanSourceForEditor,
             hasLoadedVideo = true,
-            onConfirm = { updatedBrand ->
+            onConfirm = { updatedBrand, updatedFraming ->
                 showPositionEditor = false
                 viewModel.applyBrandPositionAndReprocess(
                     updatedBrand = updatedBrand,
+                    updatedFramingMode = updatedFraming,
                     triggerReprocess = true
                 )
             },

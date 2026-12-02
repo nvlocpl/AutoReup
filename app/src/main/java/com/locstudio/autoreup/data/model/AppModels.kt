@@ -122,10 +122,26 @@ data class CaptionConfig(
     val defaultHashtags: String = "#shorts #tiktok #xuhuong #viral"
 )
 
+enum class VideoFramingMode(val label: String, val description: String) {
+    SMART_BLUR_DUAL(
+        label = "Tối ưu YT + TikTok (Nền mờ)",
+        description = "Co nhẹ 90% trên nền mờ Video Blur: chống YouTube Shorts 20:9 cắt hai bên, không viền đen xấu"
+    ),
+    FULL_9_16_BLUR_OTHERS(
+        label = "Tràn viền 9:16",
+        description = "Video 9:16 giữ tràn viền 100%; video 3:4, vuông, ngang tự thêm nền mờ 1080x1920"
+    ),
+    SAFE_BLACK_BOX(
+        label = "Khung đen 900px",
+        description = "Thu nội dung <= 900px rộng căn giữa khung 1080x1920 nền đen thuần #000000"
+    )
+}
+
 data class ReupSettings(
     val antiDup: AntiDupConfig = AntiDupConfig(),
     val brand: BrandConfig = BrandConfig(),
     val caption: CaptionConfig = CaptionConfig(),
+    val framingMode: VideoFramingMode = VideoFramingMode.SMART_BLUR_DUAL,
     val autoRunOnShare: Boolean = true,
     val updateRepoSlug: String = ""
 )

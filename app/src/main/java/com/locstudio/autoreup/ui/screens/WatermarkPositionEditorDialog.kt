@@ -52,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.asImageBitmap
@@ -68,6 +69,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.locstudio.autoreup.data.model.BrandConfig
+import com.locstudio.autoreup.data.model.VideoFramingMode
 import com.locstudio.autoreup.data.model.WatermarkMode
 import com.locstudio.autoreup.data.model.WatermarkPosition
 import com.locstudio.autoreup.media.MediaStorageHelper
@@ -87,9 +89,10 @@ import kotlin.math.roundToInt
 @Composable
 fun WatermarkPositionEditorDialog(
     brand: BrandConfig,
+    framingMode: VideoFramingMode,
     sourceVideoPath: String?,
     hasLoadedVideo: Boolean,
-    onConfirm: (BrandConfig) -> Unit,
+    onConfirm: (BrandConfig, VideoFramingMode) -> Unit,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -97,12 +100,14 @@ fun WatermarkPositionEditorDialog(
     val safeVideoW = VideoMath.SHORTS_OUTPUT_WIDTH
     val safeVideoH = VideoMath.SHORTS_OUTPUT_HEIGHT
 
+    var selectedFraming by remember { mutableStateOf(framingMode) }
+
     val validSourceFile = remember(sourceVideoPath) {
         sourceVideoPath?.takeIf { it.isNotBlank() && File(it).exists() }
     }
 
     val sourceDimensions by produceState(
-        initialValue = 900 to 1600,
+        initialValue = 1080 to 1920,
         key1 = validSourceFile
     ) {
         val path = validSourceFile
@@ -113,10 +118,11 @@ fun WatermarkPositionEditorDialog(
         }
     }
 
-    val safeLayout = remember(sourceDimensions) {
-        VideoMath.computeShortsSafeZoneLayout(
+    val safeLayout = remember(sourceDimensions, selectedFraming) {
+        VideoMath.computeShortsFramingLayout(
             sourceWidth = sourceDimensions.first,
-            sourceHeight = sourceDimensions.second
+            sourceHeight = sourceDimensions.second,
+            mode = selectedFraming
         )
     }
 
@@ -217,12 +223,13 @@ fun WatermarkPositionEditorDialog(
                             text = "Kéo chỉnh vị trí nhãn",
                             style = MaterialTheme.typography.titleLarge
                         )
+                        val layoutStyleTag = when {
+                            safeLayout.isFullBleed -> "Tràn viền 9:16"
+                            safeLayout.useBlurBackground -> "Nền mờ"
+                            else -> "Nền đen #000000"
+                        }
                         Text(
-                            text = if (validSourceFile != null) {
-                                "Shorts 1080x1920 • Vùng video ${safeLayout.innerWidthPx}x${safeLayout.innerHeightPx} (nền #000000)"
-                            } else {
-                                "Khung chuẩn Shorts 1080x1920 • Đệm #000000 hai bên 90px"
-                            },
+                            text = "1080x1920 • Vùng nét ${safeLayout.innerWidthPx}x${safeLayout.innerHeightPx} • $layoutStyleTag",
                             style = MaterialTheme.typography.bodySmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -264,6 +271,40 @@ fun WatermarkPositionEditorDialog(
                     }
                 }
 
+                // Quick Framing Mode Selector right inside the Editor
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    VideoFramingMode.entries.forEach { modeOption ->
+                        val isFramingSelected = selectedFraming == modeOption
+                        val shortName = when (modeOption) {
+                            VideoFramingMode.SMART_BLUR_DUAL -> "Nền mờ YT+TT"
+                            VideoFramingMode.FULL_9_16_BLUR_OTHERS -> "Tràn viền 9:16"
+                            VideoFramingMode.SAFE_BLACK_BOX -> "Khung đen"
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (isFramingSelected) NeoPalette.SkyBg else NeoPalette.White)
+                                .border(1.5.dp, NeoPalette.Ink, RoundedCornerShape(8.dp))
+                                .clickable { selectedFraming = modeOption }
+                                .padding(horizontal = 9.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = if (isFramingSelected) "✓ $shortName" else shortName,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 11.5.sp,
+                                    fontWeight = if (isFramingSelected) FontWeight.ExtraBold else FontWeight.SemiBold
+                                )
+                            )
+                        }
+                    }
+                }
+
                 // Interactive Video / Stage Frame sized strictly to video aspect ratio
                 BoxWithConstraints(
                     modifier = Modifier
@@ -284,11 +325,24 @@ fun WatermarkPositionEditorDialog(
                     val boxHeightDp = with(density) { boxHPx.toDp() }
 
                     val shape = RoundedCornerShape(14.dp)
+                    val stageBackdropModifier = if (safeLayout.useBlurBackground) {
+                        Modifier.background(
+                            Brush.radialGradient(
+                                listOf(
+                                    Color(0xFF312E81),
+                                    Color(0xFF1E293B),
+                                    Color(0xFF0F172A)
+                                )
+                            )
+                        )
+                    } else {
+                        Modifier.background(Color.Black)
+                    }
                     Box(
                         modifier = Modifier
                             .size(width = boxWidthDp, height = boxHeightDp)
                             .clip(shape)
-                            .background(Color.Black)
+                            .then(stageBackdropModifier)
                             .border(2.5.dp, NeoPalette.Ink, shape)
                             .pointerInput(boxWPx, boxHPx) {
                                 detectTapGestures { tapOffset ->
@@ -322,7 +376,7 @@ fun WatermarkPositionEditorDialog(
                                 }
                             }
                     ) {
-                        // Centered inner source video scaled cleanly inside <= 900x1920 over pure #000000 background
+                        // Centered inner source video sized proportionally to exported 1080x1920 Safe Zone
                         val innerVideoW = boxWidthDp * safeLayout.innerWidthFraction
                         val innerVideoH = boxHeightDp * safeLayout.innerHeightFraction
                         Box(
@@ -340,13 +394,17 @@ fun WatermarkPositionEditorDialog(
                                 )
                             } else {
                                 Text(
-                                    text = "Khung nội dung ≤ 900px\n(Đệm đen #000000 90px/bên)",
-                                    color = Color.White.copy(alpha = 0.6f),
+                                    text = if (safeLayout.isFullBleed) {
+                                        "Khung tràn viền\n1080x1920"
+                                    } else {
+                                        "Nội dung nét ${safeLayout.innerWidthPx}x${safeLayout.innerHeightPx}\n(${if (safeLayout.useBlurBackground) "Xung quanh nền mờ" else "Xung quanh nền #000000"})"
+                                    },
+                                    color = Color.White.copy(alpha = 0.72f),
                                     style = MaterialTheme.typography.bodySmall,
                                     textAlign = TextAlign.Center
                                 )
                             }
-                            if (showSafeZoneGuides) {
+                            if (showSafeZoneGuides && !safeLayout.isFullBleed) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
@@ -569,7 +627,7 @@ fun WatermarkPositionEditorDialog(
                                 scalePercent = scalePercent,
                                 opacityPercent = opacityPercent
                             )
-                            onConfirm(finalBrand)
+                            onConfirm(finalBrand, selectedFraming)
                         }
                     )
                 }

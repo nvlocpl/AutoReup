@@ -18,9 +18,11 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.BitmapOverlay
 import androidx.media3.effect.Contrast
 import androidx.media3.effect.Crop
+import androidx.media3.effect.GaussianBlurWithFrameOverlaid
 import androidx.media3.effect.HslAdjustment
 import androidx.media3.effect.MatrixTransformation
 import androidx.media3.effect.OverlayEffect
+import androidx.media3.effect.Presentation
 import androidx.media3.effect.StaticOverlaySettings
 import androidx.media3.effect.TextureOverlay
 import androidx.media3.transformer.Composition
@@ -34,6 +36,7 @@ import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import com.locstudio.autoreup.data.model.AntiDupConfig
 import com.locstudio.autoreup.data.model.BrandConfig
+import com.locstudio.autoreup.data.model.VideoFramingMode
 import com.locstudio.autoreup.data.model.WatermarkPosition
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -63,13 +66,22 @@ class VideoProcessor(private val context: Context) {
         inputFilePath: String,
         antiDup: AntiDupConfig,
         brand: BrandConfig,
+        framingMode: VideoFramingMode = VideoFramingMode.SMART_BLUR_DUAL,
         onProgress: (Int) -> Unit
     ): Result<ProcessOutput> = runCatching {
         val inputFile = File(inputFilePath)
         require(inputFile.exists()) { "Không tìm thấy video gốc để xử lý" }
 
-        val outputWidth = VideoMath.SHORTS_OUTPUT_WIDTH
-        val outputHeight = VideoMath.SHORTS_OUTPUT_HEIGHT
+        val (sourceWidth, sourceHeight) = withContext(Dispatchers.IO) {
+            MediaStorageHelper.readEffectiveDimensions(inputFile)
+        }
+        val framingLayout = VideoMath.computeShortsFramingLayout(
+            sourceWidth = sourceWidth,
+            sourceHeight = sourceHeight,
+            mode = framingMode
+        )
+        val outputWidth = framingLayout.outputWidth
+        val outputHeight = framingLayout.outputHeight
 
         val hasAudio = withContext(Dispatchers.IO) {
             hasAudioTrack(inputFile)
@@ -104,6 +116,8 @@ class VideoProcessor(private val context: Context) {
             hasAudio = hasAudio,
             antiDup = antiDup,
             brand = brand,
+            framingMode = framingMode,
+            framingLayout = framingLayout,
             watermarkBitmap = safeWatermark,
             includeAntiDupShaders = true,
             hdrMode = preferredHdrMode
@@ -119,8 +133,8 @@ class VideoProcessor(private val context: Context) {
             val primaryError = primaryResult.exceptionOrNull()
             if (primaryError is CancellationException) throw primaryError
 
-            // Fallback pass: force SDR interpretation & simplify multi-shader chain while preserving
-            // both the 1080x1920 Safe Zone black canvas and brand watermark overlay.
+            // Fallback pass: force SDR interpretation & fall back to lightweight Matrix framing
+            // while keeping the exact 1080x1920 Safe Zone framing and brand watermark.
             if (outputFile.exists()) outputFile.delete()
             onProgress(5)
 
@@ -131,6 +145,8 @@ class VideoProcessor(private val context: Context) {
                 hasAudio = hasAudio,
                 antiDup = antiDup,
                 brand = brand,
+                framingMode = framingMode,
+                framingLayout = framingLayout,
                 watermarkBitmap = safeWatermark,
                 includeAntiDupShaders = false,
                 hdrMode = Composition.HDR_MODE_EXPERIMENTAL_FORCE_INTERPRET_HDR_AS_SDR
@@ -152,15 +168,16 @@ class VideoProcessor(private val context: Context) {
     }.onFailure { if (it is CancellationException) throw it }
 
     /**
-     * Scales source video uniformly without distortion into a max 900x1920 content area centered
-     * inside a fixed 1080x1920 (#000000) Shorts canvas, guaranteeing 90px horizontal safe margins.
+     * Fallback/black-bar safe framing MatrixTransformation centering source content inside 1080x1920.
      */
     @OptIn(UnstableApi::class)
-    private class ShortsSafeZoneEffect : MatrixTransformation {
+    private class ShortsSafeZoneEffect(
+        private val framingMode: VideoFramingMode
+    ) : MatrixTransformation {
         private val matrix = Matrix()
 
         override fun configure(inputWidth: Int, inputHeight: Int): Size {
-            val layout = VideoMath.computeShortsSafeZoneLayout(inputWidth, inputHeight)
+            val layout = VideoMath.computeShortsFramingLayout(inputWidth, inputHeight, framingMode)
             matrix.reset()
             matrix.setScale(layout.innerWidthFraction, layout.innerHeightFraction)
             return Size(layout.outputWidth, layout.outputHeight)
@@ -181,6 +198,8 @@ class VideoProcessor(private val context: Context) {
         hasAudio: Boolean,
         antiDup: AntiDupConfig,
         brand: BrandConfig,
+        framingMode: VideoFramingMode,
+        framingLayout: VideoMath.ShortsSafeZoneLayout,
         watermarkBitmap: Bitmap?,
         includeAntiDupShaders: Boolean,
         hdrMode: Int
@@ -206,8 +225,45 @@ class VideoProcessor(private val context: Context) {
                 }
             }
 
-            // Always fit content proportionally inside 900x1920 on a 1080x1920 pure-black canvas.
-            add(ShortsSafeZoneEffect())
+            when {
+                framingLayout.isFullBleed -> {
+                    add(
+                        Presentation.createForWidthAndHeight(
+                            outputWidth,
+                            outputHeight,
+                            Presentation.LAYOUT_SCALE_TO_FIT
+                        )
+                    )
+                }
+                includeAntiDupShaders && framingLayout.useBlurBackground -> {
+                    val preW = VideoMath.makeEven(framingLayout.innerWidthPx)
+                    val preH = VideoMath.makeEven(framingLayout.innerHeightPx)
+                    add(
+                        Presentation.createForWidthAndHeight(
+                            preW,
+                            preH,
+                            Presentation.LAYOUT_SCALE_TO_FIT
+                        )
+                    )
+                    add(
+                        GaussianBlurWithFrameOverlaid(
+                            24f,
+                            preW.toFloat() / outputWidth.toFloat(),
+                            preH.toFloat() / outputHeight.toFloat()
+                        )
+                    )
+                    add(
+                        Presentation.createForWidthAndHeight(
+                            outputWidth,
+                            outputHeight,
+                            Presentation.LAYOUT_STRETCH_TO_FIT
+                        )
+                    )
+                }
+                else -> {
+                    add(ShortsSafeZoneEffect(framingMode))
+                }
+            }
 
             if (watermarkBitmap != null) {
                 val alpha = (brand.opacityPercent.coerceIn(10, 100) / 100f)

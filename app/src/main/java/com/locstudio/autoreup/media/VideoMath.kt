@@ -1,6 +1,7 @@
 package com.locstudio.autoreup.media
 
 import com.locstudio.autoreup.data.model.BrandConfig
+import com.locstudio.autoreup.data.model.VideoFramingMode
 import com.locstudio.autoreup.data.model.WatermarkPosition
 import kotlin.math.roundToInt
 
@@ -17,33 +18,72 @@ object VideoMath {
         val innerWidthPx: Int,
         val innerHeightPx: Int,
         val innerWidthFraction: Float,
-        val innerHeightFraction: Float
+        val innerHeightFraction: Float,
+        val useBlurBackground: Boolean = false,
+        val isFullBleed: Boolean = false
     )
 
     /**
-     * Computes a distortion-free content box centered inside a fixed 1080x1920 (9:16) canvas.
-     * Content width never exceeds 900px (>= 90px left/right margins) and height never exceeds
-     * 1920px; any remaining canvas space is rendered as pure black (#000000).
+     * Computes distortion-free inner video framing inside a fixed 1080x1920 (9:16) container
+     * tailored to prevent YouTube Shorts auto-zoom/cropping while staying clean on TikTok.
      */
-    fun computeShortsSafeZoneLayout(sourceWidth: Int, sourceHeight: Int): ShortsSafeZoneLayout {
+    fun computeShortsFramingLayout(
+        sourceWidth: Int,
+        sourceHeight: Int,
+        mode: VideoFramingMode
+    ): ShortsSafeZoneLayout {
         val srcW = sourceWidth.coerceAtLeast(2).toFloat()
         val srcH = sourceHeight.coerceAtLeast(2).toFloat()
-        val scale = minOf(
-            SHORTS_SAFE_MAX_CONTENT_WIDTH.toFloat() / srcW,
-            SHORTS_SAFE_MAX_CONTENT_HEIGHT.toFloat() / srcH
-        )
+        val aspect = srcW / srcH
+        val isNearVertical916 = aspect in 0.52f..0.61f
+
+        val (maxInnerW, maxInnerH, useBlur) = when (mode) {
+            VideoFramingMode.SMART_BLUR_DUAL -> {
+                if (isNearVertical916) {
+                    // Gently pull 9:16 inward (~90% -> 972x1728) over ambient blurred video edges so
+                    // 20:9 YouTube Shorts zoom only crops blurred edges while looking full on TikTok.
+                    Triple(972f, 1728f, true)
+                } else {
+                    // Non-9:16 sources (3:4, 4:5, 1:1, 16:9, 1080x1528) keep full width/height inside
+                    // safe margins over ambient blur instead of harsh black borders or Shorts zoom crop.
+                    Triple(950f, 1728f, true)
+                }
+            }
+            VideoFramingMode.FULL_9_16_BLUR_OTHERS -> {
+                if (isNearVertical916) {
+                    Triple(SHORTS_OUTPUT_WIDTH.toFloat(), SHORTS_OUTPUT_HEIGHT.toFloat(), false)
+                } else {
+                    Triple(980f, 1800f, true)
+                }
+            }
+            VideoFramingMode.SAFE_BLACK_BOX -> {
+                Triple(SHORTS_SAFE_MAX_CONTENT_WIDTH.toFloat(), SHORTS_SAFE_MAX_CONTENT_HEIGHT.toFloat(), false)
+            }
+        }
+
+        val scale = minOf(maxInnerW / srcW, maxInnerH / srcH)
         val exactInnerW = srcW * scale
         val exactInnerH = srcH * scale
         val widthFraction = (exactInnerW / SHORTS_OUTPUT_WIDTH.toFloat()).coerceIn(0.05f, 1f)
         val heightFraction = (exactInnerH / SHORTS_OUTPUT_HEIGHT.toFloat()).coerceIn(0.05f, 1f)
+        val innerW = exactInnerW.roundToInt().coerceIn(2, SHORTS_OUTPUT_WIDTH)
+        val innerH = exactInnerH.roundToInt().coerceIn(2, SHORTS_OUTPUT_HEIGHT)
+        val fullBleed = !useBlur && innerW >= SHORTS_OUTPUT_WIDTH - 4 && innerH >= SHORTS_OUTPUT_HEIGHT - 8
+
         return ShortsSafeZoneLayout(
             outputWidth = SHORTS_OUTPUT_WIDTH,
             outputHeight = SHORTS_OUTPUT_HEIGHT,
-            innerWidthPx = exactInnerW.roundToInt().coerceIn(2, SHORTS_SAFE_MAX_CONTENT_WIDTH),
-            innerHeightPx = exactInnerH.roundToInt().coerceIn(2, SHORTS_SAFE_MAX_CONTENT_HEIGHT),
-            innerWidthFraction = widthFraction,
-            innerHeightFraction = heightFraction
+            innerWidthPx = if (fullBleed) SHORTS_OUTPUT_WIDTH else innerW,
+            innerHeightPx = if (fullBleed) SHORTS_OUTPUT_HEIGHT else innerH,
+            innerWidthFraction = if (fullBleed) 1f else widthFraction,
+            innerHeightFraction = if (fullBleed) 1f else heightFraction,
+            useBlurBackground = useBlur && !fullBleed,
+            isFullBleed = fullBleed
         )
+    }
+
+    fun computeShortsSafeZoneLayout(sourceWidth: Int, sourceHeight: Int): ShortsSafeZoneLayout {
+        return computeShortsFramingLayout(sourceWidth, sourceHeight, VideoFramingMode.SAFE_BLACK_BOX)
     }
 
     /**
@@ -128,7 +168,7 @@ object VideoMath {
         return ndcX to ndcY
     }
 
-    private fun makeEven(value: Int): Int {
+    fun makeEven(value: Int): Int {
         val clamped = value.coerceAtLeast(2)
         return if (clamped % 2 == 0) clamped else clamped - 1
     }
