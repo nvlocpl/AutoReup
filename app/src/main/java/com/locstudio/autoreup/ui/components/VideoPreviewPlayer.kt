@@ -1,6 +1,7 @@
 package com.locstudio.autoreup.ui.components
 
 import android.net.Uri
+import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -24,6 +26,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import com.locstudio.autoreup.R
 import com.locstudio.autoreup.ui.theme.NeoPalette
 import java.io.File
 
@@ -31,7 +34,8 @@ import java.io.File
 @Composable
 fun VideoPreviewPlayer(
     filePath: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isPaused: Boolean = false
 ) {
     val context = LocalContext.current
 
@@ -39,9 +43,18 @@ fun VideoPreviewPlayer(
         ExoPlayer.Builder(context).build().apply {
             setMediaItem(MediaItem.fromUri(Uri.fromFile(File(filePath))))
             repeatMode = Player.REPEAT_MODE_ALL
-            playWhenReady = true
+            playWhenReady = !isPaused
             volume = 1f
             prepare()
+        }
+    }
+
+    LaunchedEffect(player, isPaused) {
+        player.playWhenReady = !isPaused
+        if (isPaused) {
+            player.pause()
+        } else {
+            player.play()
         }
     }
 
@@ -78,4 +91,54 @@ fun VideoPreviewPlayer(
             }
         )
     }
+}
+
+/**
+ * TextureView-backed looping player without playback controls so draggable Compose
+ * watermark overlays render crisply above the video frame without SurfaceView z-fighting.
+ */
+@OptIn(UnstableApi::class)
+@Composable
+fun TextureVideoStage(
+    filePath: String,
+    isMuted: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+
+    val player = remember(filePath) {
+        ExoPlayer.Builder(context).build().apply {
+            setMediaItem(MediaItem.fromUri(Uri.fromFile(File(filePath))))
+            repeatMode = Player.REPEAT_MODE_ALL
+            playWhenReady = true
+            volume = if (isMuted) 0f else 1f
+            prepare()
+        }
+    }
+
+    LaunchedEffect(player, isMuted) {
+        player.volume = if (isMuted) 0f else 1f
+    }
+
+    DisposableEffect(player) {
+        onDispose {
+            player.release()
+        }
+    }
+
+    AndroidView(
+        modifier = modifier,
+        factory = { ctx ->
+            (LayoutInflater.from(ctx).inflate(R.layout.view_texture_player, null) as PlayerView).apply {
+                layoutParams = ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+                this.player = player
+            }
+        },
+        update = { view ->
+            view.player = player
+        }
+    )
 }

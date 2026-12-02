@@ -82,6 +82,14 @@ enum class WatermarkPosition(
         bgAnchorY = 0f,
         overlayAnchorX = 0f,
         overlayAnchorY = 0f
+    ),
+    CUSTOM(
+        label = "Tự kéo trên video",
+        shortLabel = "Tự kéo",
+        bgAnchorX = 0f,
+        bgAnchorY = 0f,
+        overlayAnchorX = 0f,
+        overlayAnchorY = 0f
     )
 }
 
@@ -102,6 +110,8 @@ data class BrandConfig(
     val subStyle: WatermarkSubStyle = WatermarkSubStyle.NEON_BRUSH_GREEN,
     val logoPath: String? = null,
     val position: WatermarkPosition = WatermarkPosition.TOP_LEFT,
+    val customCenterX: Float = 0.5f,
+    val customCenterY: Float = 0.16f,
     val opacityPercent: Int = 85,
     val scalePercent: Int = 30
 )
@@ -147,7 +157,8 @@ data class ProcessedVideo(
     val fileSizeBytes: Long,
     val finalCaption: String,
     val isProcessed: Boolean = true,
-    val savedToDevice: Boolean = false
+    val savedToDevice: Boolean = false,
+    val sourceFilePath: String = ""
 )
 
 data class ProcessedHistoryItem(
@@ -157,7 +168,8 @@ data class ProcessedHistoryItem(
     val authorHandle: String,
     val finalCaption: String,
     val outputFilePath: String,
-    val shareUriString: String
+    val shareUriString: String,
+    val sourceFilePath: String = ""
 )
 
 enum class PipelineStage {

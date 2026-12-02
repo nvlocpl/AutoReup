@@ -17,8 +17,29 @@ object MediaStorageHelper {
     fun getExportDir(context: Context): File {
         return File(context.filesDir, "exports").apply {
             mkdirs()
-            cleanupOldExports(this)
+            cleanupOldFiles(this, keepCount = 15)
         }
+    }
+
+    /**
+     * Copies the raw clean downloaded video into app-private persistent sources/ storage so users
+     * can re-drag watermark positions multiple times without re-downloading from TikTok.
+     */
+    fun preserveCleanSource(context: Context, rawFile: File): File {
+        val sourcesDir = File(context.filesDir, "sources").apply {
+            mkdirs()
+        }
+        if (rawFile.parentFile?.absolutePath == sourcesDir.absolutePath && rawFile.exists()) {
+            return rawFile
+        }
+        val preserved = File(sourcesDir, "src_${System.currentTimeMillis()}.mp4")
+        FileInputStream(rawFile).use { input ->
+            FileOutputStream(preserved).use { output ->
+                input.copyTo(output)
+            }
+        }
+        cleanupOldFiles(sourcesDir, keepCount = 8)
+        return preserved
     }
 
     fun copyToExportFile(context: Context, sourceFile: File, prefix: String): File {
@@ -139,8 +160,8 @@ object MediaStorageHelper {
         )
     }
 
-    private fun cleanupOldExports(dir: File) {
+    private fun cleanupOldFiles(dir: File, keepCount: Int) {
         val files = dir.listFiles()?.sortedByDescending { it.lastModified() } ?: return
-        files.drop(15).forEach { it.delete() }
+        files.drop(keepCount).forEach { it.delete() }
     }
 }

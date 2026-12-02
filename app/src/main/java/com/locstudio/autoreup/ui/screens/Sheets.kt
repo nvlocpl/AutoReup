@@ -30,7 +30,9 @@ import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.OpenWith
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -224,12 +226,16 @@ fun AntiDupSettingsSheet(
 @Composable
 fun BrandSettingsSheet(
     config: BrandConfig,
+    activeVideoSourcePath: String? = null,
+    activeVideoWidth: Int = 1080,
+    activeVideoHeight: Int = 1920,
     onPickLogoPng: () -> Unit,
     onSave: (BrandConfig) -> Unit,
     onDismiss: () -> Unit
 ) {
     // Key on Unit so picking a PNG logo does not wipe unsaved edits in the open sheet.
     var local by remember { mutableStateOf(config) }
+    var showPositionDragDialog by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val context = LocalContext.current
 
@@ -576,6 +582,8 @@ fun BrandSettingsSheet(
             ) {
                 SafeZonePreviewBox(
                     selectedPosition = local.position,
+                    customCenterX = local.customCenterX,
+                    customCenterY = local.customCenterY,
                     label = local.channelName.ifBlank { "LOGO" },
                     opacityPercent = local.opacityPercent
                 )
@@ -584,16 +592,35 @@ fun BrandSettingsSheet(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     WatermarkPosition.entries.forEach { pos ->
+                        val chipText = if (pos == WatermarkPosition.CUSTOM && local.position == WatermarkPosition.CUSTOM) {
+                            "${pos.label} (${(local.customCenterX * 100).roundToInt()}%, ${(local.customCenterY * 100).roundToInt()}%)"
+                        } else {
+                            pos.label
+                        }
                         NeoSelectableChip(
-                            text = pos.label,
+                            text = chipText,
                             selected = local.position == pos,
                             selectedColor = NeoPalette.MintBg,
                             modifier = Modifier.fillMaxWidth(),
-                            onClick = { local = local.copy(position = pos) }
+                            onClick = {
+                                if (pos == WatermarkPosition.CUSTOM) {
+                                    showPositionDragDialog = true
+                                } else {
+                                    local = local.copy(position = pos)
+                                }
+                            }
                         )
                     }
                 }
             }
+
+            Spacer(modifier = Modifier.height(8.dp))
+            NeoBrutalButton(
+                text = "Kéo tự do vị trí trên khung video",
+                icon = Icons.Rounded.OpenWith,
+                containerColor = NeoPalette.SkyBg,
+                onClick = { showPositionDragDialog = true }
+            )
 
             Spacer(modifier = Modifier.height(12.dp))
             SliderControl(
@@ -625,11 +652,28 @@ fun BrandSettingsSheet(
             Spacer(modifier = Modifier.height(22.dp))
         }
     }
+
+    if (showPositionDragDialog) {
+        WatermarkPositionEditorDialog(
+            brand = local.copy(logoPath = config.logoPath),
+            sourceVideoPath = activeVideoSourcePath,
+            videoWidth = activeVideoWidth,
+            videoHeight = activeVideoHeight,
+            hasLoadedVideo = false,
+            onConfirm = { edited ->
+                local = edited
+                showPositionDragDialog = false
+            },
+            onDismiss = { showPositionDragDialog = false }
+        )
+    }
 }
 
 @Composable
 private fun SafeZonePreviewBox(
     selectedPosition: WatermarkPosition,
+    customCenterX: Float,
+    customCenterY: Float,
     label: String,
     opacityPercent: Int
 ) {
@@ -669,13 +713,17 @@ private fun SafeZonePreviewBox(
             WatermarkPosition.TOP_CENTER -> Alignment.TopCenter
             WatermarkPosition.BOTTOM_LEFT_SAFE -> Alignment.BottomStart
             WatermarkPosition.CENTER_SUBTLE -> Alignment.Center
+            WatermarkPosition.CUSTOM -> BiasAlignment(
+                horizontalBias = (customCenterX * 2f - 1f).coerceIn(-0.92f, 0.92f),
+                verticalBias = (customCenterY * 2f - 1f).coerceIn(-0.92f, 0.92f)
+            )
         }
         val bottomPad = if (selectedPosition == WatermarkPosition.BOTTOM_LEFT_SAFE) 36.dp else 6.dp
 
         Box(
             modifier = Modifier
                 .align(previewAlign)
-                .padding(top = 8.dp, bottom = bottomPad)
+                .padding(top = if (selectedPosition == WatermarkPosition.CUSTOM) 0.dp else 8.dp, bottom = if (selectedPosition == WatermarkPosition.CUSTOM) 0.dp else bottomPad)
                 .clip(RoundedCornerShape(6.dp))
                 .background(NeoPalette.YellowBg.copy(alpha = (opacityPercent / 100f).coerceIn(0.2f, 1f)))
                 .border(1.dp, NeoPalette.Ink, RoundedCornerShape(6.dp))

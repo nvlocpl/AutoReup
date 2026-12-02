@@ -241,15 +241,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             )
 
             if (downloadOnly) {
-                val (cleanExport, savedPublic) = withContext(Dispatchers.IO) {
+                val (preservedSource, cleanExport, savedPublic) = withContext(Dispatchers.IO) {
                     val rawFile = File(downloaded.localFilePath)
-                    val copied = MediaStorageHelper.copyToExportFile(app, rawFile, "clean")
+                    val preserved = MediaStorageHelper.preserveCleanSource(app, rawFile)
+                    val copied = MediaStorageHelper.copyToExportFile(app, preserved, "clean")
                     val saved = MediaStorageHelper.saveCopyToPublicDownloads(
                         context = app,
                         sourceFile = copied,
                         alsoSaveGallery = true
                     )
-                    copied to saved
+                    Triple(preserved, copied, saved)
                 }
                 val (width, height) = withContext(Dispatchers.IO) {
                     MediaStorageHelper.readEffectiveDimensions(cleanExport)
@@ -262,7 +263,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     height = height,
                     fileSizeBytes = cleanExport.length(),
                     finalCaption = finalCaption,
-                    isProcessed = false
+                    isProcessed = false,
+                    sourceFilePath = preservedSource.absolutePath
                 )
 
                 publisher.copyCaptionToClipboard(finalCaption)
@@ -274,7 +276,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         authorHandle = downloaded.authorHandle,
                         finalCaption = finalCaption,
                         outputFilePath = cleanOutput.localFilePath,
-                        shareUriString = cleanOutput.shareUriString
+                        shareUriString = cleanOutput.shareUriString,
+                        sourceFilePath = preservedSource.absolutePath
                     )
                 )
 
@@ -285,7 +288,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 _uiState.update {
                     it.copy(
-                        downloadedVideo = downloaded,
+                        downloadedVideo = downloaded.copy(localFilePath = preservedSource.absolutePath),
                         processedVideo = cleanOutput.copy(savedToDevice = savedPublic),
                         editableCaption = finalCaption,
                         stage = PipelineStage.DOWNLOADED,
@@ -319,36 +322,68 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun reprocessCurrentVideo() {
-        val downloaded = _uiState.value.downloadedVideo ?: return
-        val existingSourcePath = when {
-            File(downloaded.localFilePath).exists() -> downloaded.localFilePath
-            _uiState.value.processedVideo?.let { !it.isProcessed && File(it.localFilePath).exists() } == true ->
-                _uiState.value.processedVideo!!.localFilePath
-            else -> null
-        }
+        val currentState = _uiState.value
+        val existingSourcePath = listOfNotNull(
+            currentState.processedVideo?.sourceFilePath?.takeIf { it.isNotBlank() && File(it).exists() },
+            currentState.downloadedVideo?.localFilePath?.takeIf { it.isNotBlank() && File(it).exists() },
+            currentState.processedVideo?.takeIf { !it.isProcessed && File(it.localFilePath).exists() }?.localFilePath
+        ).firstOrNull()
+
         if (existingSourcePath == null) {
             runFullPipeline()
             return
         }
 
+        val downloaded = currentState.downloadedVideo ?: DownloadedVideo(
+            sourceUrl = currentState.urlInput,
+            resolvedUrl = currentState.urlInput,
+            localFilePath = existingSourcePath,
+            originalTitle = currentState.editableCaption,
+            authorHandle = "",
+            durationSec = 0,
+            providerName = "Cache",
+            isHd = true
+        )
+
         pipelineJob?.cancel()
         pipelineJob = viewModelScope.launch {
             val currentSettings = settingsRepo.settingsFlow.first()
-            val rebuiltCaption = CaptionProcessor.buildFinalCaption(
-                rawTitle = downloaded.originalTitle,
-                config = currentSettings.caption
-            )
+            val rebuiltCaption = when {
+                currentState.editableCaption.isNotBlank() && downloaded.providerName == "Cache" ->
+                    currentState.editableCaption
+                currentState.downloadedVideo != null -> CaptionProcessor.buildFinalCaption(
+                    rawTitle = downloaded.originalTitle,
+                    config = currentSettings.caption
+                )
+                else -> currentState.editableCaption
+            }
             _uiState.update {
                 it.copy(
                     stage = PipelineStage.PROCESSING,
                     progressPercent = 0,
                     editableCaption = rebuiltCaption,
                     errorMessage = null,
-                    statusMessage = "Đang render lại với cấu hình mới..."
+                    statusMessage = "Đang xuất lại video với cấu hình mới..."
                 )
             }
             val sourceMeta = downloaded.copy(localFilePath = existingSourcePath)
             executeProcessing(sourceMeta, rebuiltCaption, currentSettings)
+        }
+    }
+
+    fun applyBrandPositionAndReprocess(updatedBrand: BrandConfig, triggerReprocess: Boolean) {
+        viewModelScope.launch {
+            runCatching { settingsRepo.updateBrand(updatedBrand) }
+                .onSuccess {
+                    if (triggerReprocess) {
+                        reprocessCurrentVideo()
+                    } else {
+                        reportAction("✓ Đã lưu vị trí nhãn thương hiệu!")
+                    }
+                }
+                .onFailure { err ->
+                    reportAction("✕ Lưu vị trí nhãn thất bại: ${err.message}", isError = true)
+                }
         }
     }
 
@@ -357,8 +392,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         finalCaption: String,
         settings: ReupSettings
     ) {
+        val preservedSource = withContext(Dispatchers.IO) {
+            MediaStorageHelper.preserveCleanSource(app, File(downloaded.localFilePath))
+        }
+        val activeDownloaded = downloaded.copy(localFilePath = preservedSource.absolutePath)
+        _uiState.update { it.copy(downloadedVideo = activeDownloaded) }
+
         val processResult = processor.processVideo(
-            inputFilePath = downloaded.localFilePath,
+            inputFilePath = preservedSource.absolutePath,
             antiDup = settings.antiDup,
             brand = settings.brand,
             onProgress = { pct ->
@@ -383,7 +424,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             width = output.width,
             height = output.height,
             fileSizeBytes = output.outputFile.length(),
-            finalCaption = finalCaption
+            finalCaption = finalCaption,
+            sourceFilePath = preservedSource.absolutePath
         )
 
         publisher.copyCaptionToClipboard(finalCaption)
@@ -392,11 +434,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             ProcessedHistoryItem(
                 id = UUID.randomUUID().toString(),
                 createdAtMillis = System.currentTimeMillis(),
-                sourceUrl = downloaded.sourceUrl,
-                authorHandle = downloaded.authorHandle,
+                sourceUrl = activeDownloaded.sourceUrl,
+                authorHandle = activeDownloaded.authorHandle,
                 finalCaption = finalCaption,
                 outputFilePath = processed.localFilePath,
-                shareUriString = processed.shareUriString
+                shareUriString = processed.shareUriString,
+                sourceFilePath = preservedSource.absolutePath
             )
         )
 
@@ -487,6 +530,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 MediaStorageHelper.getShareUri(app, file).toString()
             }
             val isProcessed = !file.name.startsWith("clean_")
+            val validSourcePath = item.sourceFilePath.takeIf { it.isNotBlank() && File(it).exists() }.orEmpty()
             val processed = ProcessedVideo(
                 localFilePath = item.outputFilePath,
                 shareUriString = shareUri,
@@ -495,12 +539,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 fileSizeBytes = file.length(),
                 finalCaption = item.finalCaption,
                 isProcessed = isProcessed,
-                savedToDevice = false
+                savedToDevice = false,
+                sourceFilePath = validSourcePath
             )
+            val restoredDownload = if (validSourcePath.isNotBlank()) {
+                DownloadedVideo(
+                    sourceUrl = item.sourceUrl,
+                    resolvedUrl = item.sourceUrl,
+                    localFilePath = validSourcePath,
+                    originalTitle = item.finalCaption,
+                    authorHandle = item.authorHandle,
+                    durationSec = 0,
+                    providerName = "Cache",
+                    isHd = true
+                )
+            } else {
+                null
+            }
             publisher.copyCaptionToClipboard(item.finalCaption)
             _uiState.update {
                 it.copy(
                     urlInput = item.sourceUrl,
+                    downloadedVideo = restoredDownload,
                     stage = if (isProcessed) PipelineStage.READY else PipelineStage.DOWNLOADED,
                     progressPercent = 100,
                     processedVideo = processed,

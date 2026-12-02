@@ -32,6 +32,7 @@ import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import com.locstudio.autoreup.data.model.AntiDupConfig
 import com.locstudio.autoreup.data.model.BrandConfig
+import com.locstudio.autoreup.data.model.WatermarkPosition
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -201,12 +202,27 @@ class VideoProcessor(private val context: Context) {
                     )
                 }
                 val alpha = (brand.opacityPercent.coerceIn(10, 100) / 100f)
-                val overlaySettings = StaticOverlaySettings.Builder()
+                val settingsBuilder = StaticOverlaySettings.Builder()
                     .setAlphaScale(alpha)
-                    .setOverlayFrameAnchor(brand.position.overlayAnchorX, brand.position.overlayAnchorY)
-                    .setBackgroundFrameAnchor(brand.position.bgAnchorX, brand.position.bgAnchorY)
-                    .build()
-                val overlay = BitmapOverlay.createStaticBitmapOverlay(watermarkBitmap, overlaySettings)
+                if (brand.position == WatermarkPosition.CUSTOM) {
+                    val fracW = watermarkBitmap.width.toFloat() / targetWidth.coerceAtLeast(1).toFloat()
+                    val fracH = watermarkBitmap.height.toFloat() / targetHeight.coerceAtLeast(1).toFloat()
+                    val (centerX, centerY) = VideoMath.clampWatermarkCenter(
+                        rawX = brand.customCenterX,
+                        rawY = brand.customCenterY,
+                        overlayWidthFraction = fracW,
+                        overlayHeightFraction = fracH
+                    )
+                    val (ndcX, ndcY) = VideoMath.centerFractionToNdc(centerX, centerY)
+                    settingsBuilder
+                        .setOverlayFrameAnchor(0f, 0f)
+                        .setBackgroundFrameAnchor(ndcX, ndcY)
+                } else {
+                    settingsBuilder
+                        .setOverlayFrameAnchor(brand.position.overlayAnchorX, brand.position.overlayAnchorY)
+                        .setBackgroundFrameAnchor(brand.position.bgAnchorX, brand.position.bgAnchorY)
+                }
+                val overlay = BitmapOverlay.createStaticBitmapOverlay(watermarkBitmap, settingsBuilder.build())
                 add(OverlayEffect(listOf<TextureOverlay>(overlay)))
             }
         }

@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.OpenWith
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
@@ -65,7 +66,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -108,6 +108,7 @@ fun HomeScreen(viewModel: MainViewModel) {
     val clipboard = LocalClipboardManager.current
     var activeSheet by remember { mutableStateOf(ActiveSheet.NONE) }
     var pendingDownloadConfirm by remember { mutableStateOf<PendingDownloadConfirm?>(null) }
+    var showPositionEditor by remember { mutableStateOf(false) }
 
     val logoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -452,9 +453,11 @@ fun HomeScreen(viewModel: MainViewModel) {
                         processed = processed,
                         authorHandle = state.downloadedVideo?.authorHandle.orEmpty(),
                         editableCaption = state.editableCaption,
-                        canReprocess = state.downloadedVideo != null,
+                        canReprocess = state.downloadedVideo != null || processed.sourceFilePath.isNotBlank() || state.urlInput.isNotBlank(),
+                        isVideoPaused = showPositionEditor || activeSheet != ActiveSheet.NONE,
                         onCaptionChange = viewModel::onCaptionChanged,
                         onCopyCaption = viewModel::copyCaptionNow,
+                        onAdjustPosition = { showPositionEditor = true },
                         onDownloadToDevice = { pendingDownloadConfirm = PendingDownloadConfirm.CurrentVideo },
                         onPublish = viewModel::publishTo,
                         onReprocess = viewModel::reprocessCurrentVideo,
@@ -645,12 +648,19 @@ fun HomeScreen(viewModel: MainViewModel) {
             onSave = viewModel::updateAntiDup,
             onDismiss = { activeSheet = ActiveSheet.NONE }
         )
-        ActiveSheet.BRAND -> BrandSettingsSheet(
-            config = state.settings.brand,
-            onPickLogoPng = { logoPickerLauncher.launch(arrayOf("image/png", "image/*")) },
-            onSave = viewModel::updateBrand,
-            onDismiss = { activeSheet = ActiveSheet.NONE }
-        )
+        ActiveSheet.BRAND -> {
+            val activeCleanSource = state.processedVideo?.sourceFilePath?.takeIf { it.isNotBlank() && File(it).exists() }
+                ?: state.downloadedVideo?.localFilePath?.takeIf { it.isNotBlank() && File(it).exists() }
+            BrandSettingsSheet(
+                config = state.settings.brand,
+                activeVideoSourcePath = activeCleanSource,
+                activeVideoWidth = state.processedVideo?.width ?: 1080,
+                activeVideoHeight = state.processedVideo?.height ?: 1920,
+                onPickLogoPng = { logoPickerLauncher.launch(arrayOf("image/png", "image/*")) },
+                onSave = viewModel::updateBrand,
+                onDismiss = { activeSheet = ActiveSheet.NONE }
+            )
+        }
         ActiveSheet.CAPTION -> CaptionSettingsSheet(
             config = state.settings.caption,
             onSave = viewModel::updateCaptionConfig,
@@ -737,6 +747,28 @@ fun HomeScreen(viewModel: MainViewModel) {
             }
         )
     }
+
+    val editingProcessed = state.processedVideo
+    if (showPositionEditor && editingProcessed != null) {
+        val cleanSourceForEditor = editingProcessed.sourceFilePath
+            .takeIf { it.isNotBlank() && File(it).exists() }
+            ?: state.downloadedVideo?.localFilePath?.takeIf { it.isNotBlank() && File(it).exists() }
+        WatermarkPositionEditorDialog(
+            brand = state.settings.brand,
+            sourceVideoPath = cleanSourceForEditor,
+            videoWidth = editingProcessed.width,
+            videoHeight = editingProcessed.height,
+            hasLoadedVideo = true,
+            onConfirm = { updatedBrand ->
+                showPositionEditor = false
+                viewModel.applyBrandPositionAndReprocess(
+                    updatedBrand = updatedBrand,
+                    triggerReprocess = true
+                )
+            },
+            onDismiss = { showPositionEditor = false }
+        )
+    }
 }
 
 @Composable
@@ -745,8 +777,10 @@ private fun ReadyPublishCard(
     authorHandle: String,
     editableCaption: String,
     canReprocess: Boolean,
+    isVideoPaused: Boolean,
     onCaptionChange: (String) -> Unit,
     onCopyCaption: () -> Unit,
+    onAdjustPosition: () -> Unit,
     onDownloadToDevice: () -> Unit,
     onPublish: (PublishTarget) -> Unit,
     onReprocess: () -> Unit,
@@ -808,7 +842,19 @@ private fun ReadyPublishCard(
                 modifier = Modifier.fillMaxWidth(),
                 contentAlignment = Alignment.Center
             ) {
-                VideoPreviewPlayer(filePath = processed.localFilePath)
+                VideoPreviewPlayer(
+                    filePath = processed.localFilePath,
+                    isPaused = isVideoPaused
+                )
+            }
+
+            if (!isDownloadOnly && canReprocess) {
+                NeoBrutalButton(
+                    text = "Kéo chỉnh vị trí nhãn",
+                    icon = Icons.Rounded.OpenWith,
+                    containerColor = NeoPalette.PeachBg,
+                    onClick = onAdjustPosition
+                )
             }
 
             if (isDownloadOnly && canReprocess) {

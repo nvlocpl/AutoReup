@@ -49,6 +49,8 @@ class SettingsRepository(private val context: Context) {
         val BRAND_SUB_STYLE = stringPreferencesKey("brand_sub_style")
         val LOGO_PATH = stringPreferencesKey("brand_logo_path")
         val BRAND_POSITION = stringPreferencesKey("brand_position")
+        val BRAND_CUSTOM_X = floatPreferencesKey("brand_custom_x")
+        val BRAND_CUSTOM_Y = floatPreferencesKey("brand_custom_y")
         val BRAND_OPACITY = intPreferencesKey("brand_opacity")
         val BRAND_SCALE = intPreferencesKey("brand_scale")
 
@@ -98,6 +100,8 @@ class SettingsRepository(private val context: Context) {
                 subStyle = subStyle,
                 logoPath = prefs[Keys.LOGO_PATH]?.takeIf { File(it).exists() },
                 position = position,
+                customCenterX = prefs[Keys.BRAND_CUSTOM_X] ?: 0.5f,
+                customCenterY = prefs[Keys.BRAND_CUSTOM_Y] ?: 0.16f,
                 opacityPercent = prefs[Keys.BRAND_OPACITY] ?: 85,
                 scalePercent = prefs[Keys.BRAND_SCALE] ?: 30
             ),
@@ -135,6 +139,8 @@ class SettingsRepository(private val context: Context) {
                 prefs.remove(Keys.LOGO_PATH)
             }
             prefs[Keys.BRAND_POSITION] = config.position.name
+            prefs[Keys.BRAND_CUSTOM_X] = config.customCenterX
+            prefs[Keys.BRAND_CUSTOM_Y] = config.customCenterY
             prefs[Keys.BRAND_OPACITY] = config.opacityPercent
             prefs[Keys.BRAND_SCALE] = config.scalePercent
         }
@@ -183,10 +189,16 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun removeHistoryItem(id: String) = withContext(Dispatchers.IO) {
         val removed = _historyFlow.value.firstOrNull { it.id == id }
+        val updated = _historyFlow.value.filterNot { it.id == id }
         removed?.outputFilePath?.let { path ->
             runCatching { File(path).takeIf { it.exists() }?.delete() }
         }
-        val updated = _historyFlow.value.filterNot { it.id == id }
+        removed?.sourceFilePath?.takeIf { it.isNotBlank() }?.let { srcPath ->
+            val stillReferenced = updated.any { it.sourceFilePath == srcPath }
+            if (!stillReferenced) {
+                runCatching { File(srcPath).takeIf { it.exists() }?.delete() }
+            }
+        }
         saveHistoryToDisk(updated)
         _historyFlow.value = updated
     }
@@ -209,7 +221,8 @@ class SettingsRepository(private val context: Context) {
                                 authorHandle = obj.optCleanString("authorHandle"),
                                 finalCaption = obj.optCleanString("finalCaption"),
                                 outputFilePath = path,
-                                shareUriString = obj.optCleanString("shareUriString")
+                                shareUriString = obj.optCleanString("shareUriString"),
+                                sourceFilePath = obj.optCleanString("sourceFilePath")
                             )
                         )
                     }
@@ -232,6 +245,7 @@ class SettingsRepository(private val context: Context) {
                     put("finalCaption", item.finalCaption)
                     put("outputFilePath", item.outputFilePath)
                     put("shareUriString", item.shareUriString)
+                    put("sourceFilePath", item.sourceFilePath)
                 }
             )
         }

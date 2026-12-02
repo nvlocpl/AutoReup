@@ -1,5 +1,7 @@
 package com.locstudio.autoreup.media
 
+import com.locstudio.autoreup.data.model.BrandConfig
+import com.locstudio.autoreup.data.model.WatermarkPosition
 import kotlin.math.roundToInt
 
 object VideoMath {
@@ -37,6 +39,52 @@ object VideoMath {
     fun computeZoomHalfExtent(zoomPercent: Float): Float {
         val factor = (zoomPercent.coerceIn(100f, 130f)) / 100f
         return (1f / factor).coerceIn(0.5f, 1f)
+    }
+
+    /**
+     * Clamps normalized watermark center coordinates in [0..1] top-down screen space so the
+     * full overlay bitmap remains strictly inside the video frame without clipped edges.
+     */
+    fun clampWatermarkCenter(
+        rawX: Float,
+        rawY: Float,
+        overlayWidthFraction: Float,
+        overlayHeightFraction: Float
+    ): Pair<Float, Float> {
+        val halfW = (overlayWidthFraction / 2f).coerceIn(0.02f, 0.48f)
+        val halfH = (overlayHeightFraction / 2f).coerceIn(0.02f, 0.48f)
+        return rawX.coerceIn(halfW, 1f - halfW) to rawY.coerceIn(halfH, 1f - halfH)
+    }
+
+    /**
+     * Resolves the normalized overlay center fraction [0..1] matching either a preset anchor
+     * or the user's custom dragged coordinates so Preview UI and Media3 export align 1:1.
+     */
+    fun resolveWatermarkCenterFraction(
+        brand: BrandConfig,
+        overlayWidthFraction: Float,
+        overlayHeightFraction: Float
+    ): Pair<Float, Float> {
+        val (rawX, rawY) = if (brand.position == WatermarkPosition.CUSTOM) {
+            brand.customCenterX to brand.customCenterY
+        } else {
+            val anchorNormX = (brand.position.bgAnchorX + 1f) / 2f
+            val anchorNormY = (1f - brand.position.bgAnchorY) / 2f
+            val centerX = anchorNormX - (brand.position.overlayAnchorX * (overlayWidthFraction / 2f))
+            val centerY = anchorNormY + (brand.position.overlayAnchorY * (overlayHeightFraction / 2f))
+            centerX to centerY
+        }
+        return clampWatermarkCenter(rawX, rawY, overlayWidthFraction, overlayHeightFraction)
+    }
+
+    /**
+     * Converts normalized [0..1] top-down video center into Media3 OpenGL NDC [-1..1]
+     * where +Y points upward, paired with overlayFrameAnchor(0f, 0f).
+     */
+    fun centerFractionToNdc(centerX: Float, centerY: Float): Pair<Float, Float> {
+        val ndcX = (centerX.coerceIn(0f, 1f) * 2f) - 1f
+        val ndcY = 1f - (centerY.coerceIn(0f, 1f) * 2f)
+        return ndcX to ndcY
     }
 
     private fun makeEven(value: Int): Int {
