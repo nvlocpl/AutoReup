@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -227,8 +228,6 @@ fun AntiDupSettingsSheet(
 fun BrandSettingsSheet(
     config: BrandConfig,
     activeVideoSourcePath: String? = null,
-    activeVideoWidth: Int = 1080,
-    activeVideoHeight: Int = 1920,
     onPickLogoPng: () -> Unit,
     onSave: (BrandConfig) -> Unit,
     onDismiss: () -> Unit
@@ -657,8 +656,6 @@ fun BrandSettingsSheet(
         WatermarkPositionEditorDialog(
             brand = local.copy(logoPath = config.logoPath),
             sourceVideoPath = activeVideoSourcePath,
-            videoWidth = activeVideoWidth,
-            videoHeight = activeVideoHeight,
             hasLoadedVideo = false,
             onConfirm = { edited ->
                 local = edited
@@ -683,10 +680,20 @@ private fun SafeZonePreviewBox(
             .width(96.dp)
             .aspectRatio(9f / 16f)
             .clip(shape)
-            .background(Color(0xFF1F2937))
+            .background(Color.Black)
             .border(2.5.dp, NeoPalette.Ink, shape)
             .padding(6.dp)
     ) {
+        // Simulated 83.3% (900px / 1080px) centered content safe zone over #000000 padding
+        Box(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .fillMaxWidth(0.833f)
+                .fillMaxHeight(0.833f)
+                .clip(RoundedCornerShape(4.dp))
+                .background(Color(0xFF1F2937))
+                .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(4.dp))
+        )
         // Simulated right-side TikTok/Shorts interaction bar
         Box(
             modifier = Modifier

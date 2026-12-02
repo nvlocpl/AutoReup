@@ -17,6 +17,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -70,7 +71,7 @@ fun VideoPreviewPlayer(
             .widthIn(max = 260.dp)
             .aspectRatio(9f / 16f)
             .clip(shape)
-            .background(NeoPalette.Ink)
+            .background(Color.Black)
             .border(2.5.dp, NeoPalette.Ink, shape)
     ) {
         AndroidView(

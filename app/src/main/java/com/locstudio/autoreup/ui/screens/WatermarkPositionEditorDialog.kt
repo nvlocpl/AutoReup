@@ -44,6 +44,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -51,7 +52,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.asImageBitmap
@@ -60,6 +60,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -69,6 +70,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.locstudio.autoreup.data.model.BrandConfig
 import com.locstudio.autoreup.data.model.WatermarkMode
 import com.locstudio.autoreup.data.model.WatermarkPosition
+import com.locstudio.autoreup.media.MediaStorageHelper
 import com.locstudio.autoreup.media.VideoMath
 import com.locstudio.autoreup.media.WatermarkBitmapFactory
 import com.locstudio.autoreup.ui.components.TextureVideoStage
@@ -76,6 +78,8 @@ import com.locstudio.autoreup.ui.theme.NeoBrutalButton
 import com.locstudio.autoreup.ui.theme.NeoBrutalCard
 import com.locstudio.autoreup.ui.theme.NeoPalette
 import com.locstudio.autoreup.ui.theme.NeoTagChip
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -84,16 +88,37 @@ import kotlin.math.roundToInt
 fun WatermarkPositionEditorDialog(
     brand: BrandConfig,
     sourceVideoPath: String?,
-    videoWidth: Int,
-    videoHeight: Int,
     hasLoadedVideo: Boolean,
     onConfirm: (BrandConfig) -> Unit,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
-    val safeVideoW = videoWidth.coerceAtLeast(360)
-    val safeVideoH = videoHeight.coerceAtLeast(360)
+    val safeVideoW = VideoMath.SHORTS_OUTPUT_WIDTH
+    val safeVideoH = VideoMath.SHORTS_OUTPUT_HEIGHT
+
+    val validSourceFile = remember(sourceVideoPath) {
+        sourceVideoPath?.takeIf { it.isNotBlank() && File(it).exists() }
+    }
+
+    val sourceDimensions by produceState(
+        initialValue = 900 to 1600,
+        key1 = validSourceFile
+    ) {
+        val path = validSourceFile
+        if (path != null) {
+            value = withContext(Dispatchers.IO) {
+                MediaStorageHelper.readEffectiveDimensions(File(path))
+            }
+        }
+    }
+
+    val safeLayout = remember(sourceDimensions) {
+        VideoMath.computeShortsSafeZoneLayout(
+            sourceWidth = sourceDimensions.first,
+            sourceHeight = sourceDimensions.second
+        )
+    }
 
     val effectiveMode = if (brand.mode == WatermarkMode.OFF) {
         if (!brand.logoPath.isNullOrBlank()) WatermarkMode.LOGO else WatermarkMode.TEXT
@@ -155,10 +180,6 @@ fun WatermarkPositionEditorDialog(
     val latestFracW by rememberUpdatedState(watermarkFracW)
     val latestFracH by rememberUpdatedState(watermarkFracH)
 
-    val validSourceFile = remember(sourceVideoPath) {
-        sourceVideoPath?.takeIf { it.isNotBlank() && File(it).exists() }
-    }
-
     val presetPositions = remember {
         listOf(
             WatermarkPosition.TOP_LEFT,
@@ -198,9 +219,9 @@ fun WatermarkPositionEditorDialog(
                         )
                         Text(
                             text = if (validSourceFile != null) {
-                                "Chạm hoặc kéo ngón tay trên video tới chỗ ưng ý"
+                                "Shorts 1080x1920 • Vùng video ${safeLayout.innerWidthPx}x${safeLayout.innerHeightPx} (nền #000000)"
                             } else {
-                                "Kéo nhãn trên khung tỷ lệ • Lưu sẽ áp dụng cho video"
+                                "Khung chuẩn Shorts 1080x1920 • Đệm #000000 hai bên 90px"
                             },
                             style = MaterialTheme.typography.bodySmall,
                             maxLines = 1,
@@ -267,15 +288,7 @@ fun WatermarkPositionEditorDialog(
                         modifier = Modifier
                             .size(width = boxWidthDp, height = boxHeightDp)
                             .clip(shape)
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(
-                                        Color(0xFF0F172A),
-                                        Color(0xFF1E1B4B),
-                                        Color(0xFF134E4A)
-                                    )
-                                )
-                            )
+                            .background(Color.Black)
                             .border(2.5.dp, NeoPalette.Ink, shape)
                             .pointerInput(boxWPx, boxHPx) {
                                 detectTapGestures { tapOffset ->
@@ -309,12 +322,37 @@ fun WatermarkPositionEditorDialog(
                                 }
                             }
                     ) {
-                        if (validSourceFile != null) {
-                            TextureVideoStage(
-                                filePath = validSourceFile,
-                                isMuted = isMuted,
-                                modifier = Modifier.fillMaxSize()
-                            )
+                        // Centered inner source video scaled cleanly inside <= 900x1920 over pure #000000 background
+                        val innerVideoW = boxWidthDp * safeLayout.innerWidthFraction
+                        val innerVideoH = boxHeightDp * safeLayout.innerHeightFraction
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .size(width = innerVideoW, height = innerVideoH)
+                                .background(if (validSourceFile != null) Color.Black else Color(0xFF111827)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (validSourceFile != null) {
+                                TextureVideoStage(
+                                    filePath = validSourceFile,
+                                    isMuted = isMuted,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else {
+                                Text(
+                                    text = "Khung nội dung ≤ 900px\n(Đệm đen #000000 90px/bên)",
+                                    color = Color.White.copy(alpha = 0.6f),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                            if (showSafeZoneGuides) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .border(1.dp, Color(0xFF38BDF8).copy(alpha = 0.45f))
+                                )
+                            }
                         }
 
                         if (showSafeZoneGuides) {

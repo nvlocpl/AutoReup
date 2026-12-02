@@ -654,8 +654,6 @@ fun HomeScreen(viewModel: MainViewModel) {
             BrandSettingsSheet(
                 config = state.settings.brand,
                 activeVideoSourcePath = activeCleanSource,
-                activeVideoWidth = state.processedVideo?.width ?: 1080,
-                activeVideoHeight = state.processedVideo?.height ?: 1920,
                 onPickLogoPng = { logoPickerLauncher.launch(arrayOf("image/png", "image/*")) },
                 onSave = viewModel::updateBrand,
                 onDismiss = { activeSheet = ActiveSheet.NONE }
@@ -756,8 +754,6 @@ fun HomeScreen(viewModel: MainViewModel) {
         WatermarkPositionEditorDialog(
             brand = state.settings.brand,
             sourceVideoPath = cleanSourceForEditor,
-            videoWidth = editingProcessed.width,
-            videoHeight = editingProcessed.height,
             hasLoadedVideo = true,
             onConfirm = { updatedBrand ->
                 showPositionEditor = false

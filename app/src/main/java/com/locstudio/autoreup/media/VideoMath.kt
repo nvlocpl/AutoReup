@@ -5,6 +5,47 @@ import com.locstudio.autoreup.data.model.WatermarkPosition
 import kotlin.math.roundToInt
 
 object VideoMath {
+
+    const val SHORTS_OUTPUT_WIDTH = 1080
+    const val SHORTS_OUTPUT_HEIGHT = 1920
+    const val SHORTS_SAFE_MAX_CONTENT_WIDTH = 900
+    const val SHORTS_SAFE_MAX_CONTENT_HEIGHT = 1920
+
+    data class ShortsSafeZoneLayout(
+        val outputWidth: Int = SHORTS_OUTPUT_WIDTH,
+        val outputHeight: Int = SHORTS_OUTPUT_HEIGHT,
+        val innerWidthPx: Int,
+        val innerHeightPx: Int,
+        val innerWidthFraction: Float,
+        val innerHeightFraction: Float
+    )
+
+    /**
+     * Computes a distortion-free content box centered inside a fixed 1080x1920 (9:16) canvas.
+     * Content width never exceeds 900px (>= 90px left/right margins) and height never exceeds
+     * 1920px; any remaining canvas space is rendered as pure black (#000000).
+     */
+    fun computeShortsSafeZoneLayout(sourceWidth: Int, sourceHeight: Int): ShortsSafeZoneLayout {
+        val srcW = sourceWidth.coerceAtLeast(2).toFloat()
+        val srcH = sourceHeight.coerceAtLeast(2).toFloat()
+        val scale = minOf(
+            SHORTS_SAFE_MAX_CONTENT_WIDTH.toFloat() / srcW,
+            SHORTS_SAFE_MAX_CONTENT_HEIGHT.toFloat() / srcH
+        )
+        val exactInnerW = srcW * scale
+        val exactInnerH = srcH * scale
+        val widthFraction = (exactInnerW / SHORTS_OUTPUT_WIDTH.toFloat()).coerceIn(0.05f, 1f)
+        val heightFraction = (exactInnerH / SHORTS_OUTPUT_HEIGHT.toFloat()).coerceIn(0.05f, 1f)
+        return ShortsSafeZoneLayout(
+            outputWidth = SHORTS_OUTPUT_WIDTH,
+            outputHeight = SHORTS_OUTPUT_HEIGHT,
+            innerWidthPx = exactInnerW.roundToInt().coerceIn(2, SHORTS_SAFE_MAX_CONTENT_WIDTH),
+            innerHeightPx = exactInnerH.roundToInt().coerceIn(2, SHORTS_SAFE_MAX_CONTENT_HEIGHT),
+            innerWidthFraction = widthFraction,
+            innerHeightFraction = heightFraction
+        )
+    }
+
     /**
      * Resolves display dimensions after applying rotation metadata, capped at 1080p on the long edge
      * and rounded to even integers so hardware H.264 encoders accept the output dimensions.
