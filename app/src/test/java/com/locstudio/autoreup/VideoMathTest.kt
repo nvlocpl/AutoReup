@@ -3,6 +3,7 @@ package com.locstudio.autoreup
 import com.locstudio.autoreup.data.model.BrandConfig
 import com.locstudio.autoreup.data.model.VideoFramingMode
 import com.locstudio.autoreup.data.model.WatermarkPosition
+import com.locstudio.autoreup.media.FastAmbientBlurEffect
 import com.locstudio.autoreup.media.VideoMath
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -113,5 +114,24 @@ class VideoMathTest {
         assertTrue(fullLandscape.useBlurBackground)
         assertEquals(980, fullLandscape.innerWidthPx)
         assertEquals(551, fullLandscape.innerHeightPx)
+    }
+
+    @Test
+    fun `fast ambient blur computes aspect-locked sharp scales and cover background crops`() {
+        // 9:16 source -> full cover crop (1f, 1f) and exact 90% sharp box (972x1728 / 1080x1920)
+        val (cropX916, cropY916) = FastAmbientBlurEffect.computeCoverCropFactors(1080, 1920, 1080, 1920)
+        assertEquals(1f, cropX916, 0.0001f)
+        assertEquals(1f, cropY916, 0.0001f)
+        val (sharpX916, sharpY916) = FastAmbientBlurEffect.computeSharpScaleFactors(1080, 1920, 972, 1728, 1080, 1920)
+        assertEquals(0.90f, sharpX916, 0.0001f)
+        assertEquals(0.90f, sharpY916, 0.0001f)
+
+        // 16:9 landscape -> horizontal cover crop (< 1f) so blur fills 9:16 without stretch
+        val (cropXWide, cropYWide) = FastAmbientBlurEffect.computeCoverCropFactors(1920, 1080, 1080, 1920)
+        assertEquals((1080f / 1920f) / (1920f / 1080f), cropXWide, 0.0001f)
+        assertEquals(1f, cropYWide, 0.0001f)
+        val (sharpXWide, sharpYWide) = FastAmbientBlurEffect.computeSharpScaleFactors(1920, 1080, 950, 534, 1080, 1920)
+        assertEquals(950f / 1080f, sharpXWide, 0.001f)
+        assertEquals(534f / 1920f, sharpYWide, 0.001f)
     }
 }

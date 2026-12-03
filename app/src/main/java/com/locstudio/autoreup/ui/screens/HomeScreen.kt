@@ -175,14 +175,8 @@ fun HomeScreen(viewModel: MainViewModel) {
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "AutoReup 95%",
+                        text = "AutoReup",
                         style = MaterialTheme.typography.headlineMedium
-                    )
-                    Text(
-                        text = "Tải xuống • Lách • Thương hiệu • Share",
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
@@ -280,12 +274,8 @@ fun HomeScreen(viewModel: MainViewModel) {
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Bước 1 • Dán link TikTok",
+                                text = "Dán link TikTok",
                                 style = MaterialTheme.typography.titleMedium
-                            )
-                            Text(
-                                text = "Tự lấy bản gốc không logo hoặc Share thẳng từ TikTok",
-                                style = MaterialTheme.typography.bodySmall
                             )
                         }
                         Box(
@@ -319,7 +309,7 @@ fun HomeScreen(viewModel: MainViewModel) {
                         onValueChange = viewModel::onUrlChanged,
                         placeholder = {
                             Text(
-                                "https://vt.tiktok.com/... hoặc dán nguyên đoạn Share",
+                                "https://vt.tiktok.com/...",
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -466,49 +456,39 @@ fun HomeScreen(viewModel: MainViewModel) {
                 }
             }
 
-            // Neo-Brutalism 2x2 Feature Configuration Grid (matching the uploaded reference image)
             NeoSectionHeader(
-                title = "Cấu hình quy trình khép kín",
-                accentColor = NeoPalette.MintAccent,
-                trailing = "4 bước"
+                title = "Cấu hình",
+                accentColor = NeoPalette.MintAccent
             )
 
             val antiDup = state.settings.antiDup
             val framingShort = when (state.settings.framingMode) {
-                com.locstudio.autoreup.data.model.VideoFramingMode.SMART_BLUR_DUAL -> "Nền mờ YT+TT"
-                com.locstudio.autoreup.data.model.VideoFramingMode.FULL_9_16_BLUR_OTHERS -> "Tràn viền 9:16"
-                com.locstudio.autoreup.data.model.VideoFramingMode.SAFE_BLACK_BOX -> "Khung đen 900px"
+                com.locstudio.autoreup.data.model.VideoFramingMode.SMART_BLUR_DUAL -> "Nền mờ"
+                com.locstudio.autoreup.data.model.VideoFramingMode.FULL_9_16_BLUR_OTHERS -> "Tràn viền"
+                com.locstudio.autoreup.data.model.VideoFramingMode.SAFE_BLACK_BOX -> "Khung đen"
             }
             val antiDupSummary = if (antiDup.enabled) {
                 String.format(
                     Locale.US,
-                    "%.2fx • Zoom %d%% • %s",
+                    "%.2fx • %s",
                     antiDup.speedMultiplier,
-                    antiDup.zoomPercent.toInt(),
                     framingShort
                 )
             } else {
-                "Tắt lách • $framingShort"
+                "Đang tắt"
             }
 
             val brand = state.settings.brand
-            val brandStyleTag = if (brand.subText.isNotBlank()) {
-                "${brand.style.label} + ${brand.subStyle.label}"
-            } else {
-                brand.style.label
-            }
             val brandSummary = when (brand.mode) {
-                WatermarkMode.OFF -> "Đang tắt nhãn"
-                WatermarkMode.TEXT -> "$brandStyleTag • ${brand.channelName} • Mờ ${brand.opacityPercent}%"
-                WatermarkMode.LOGO -> "Logo PNG • ${brand.position.shortLabel}"
-                WatermarkMode.BOTH -> "Logo + $brandStyleTag • ${brand.channelName}"
+                WatermarkMode.OFF -> "Đang tắt"
+                WatermarkMode.TEXT -> brand.channelName.ifBlank { brand.style.label }
+                WatermarkMode.LOGO -> "Logo PNG"
+                WatermarkMode.BOTH -> "Logo + ${brand.channelName.ifBlank { brand.style.label }}"
             }
 
             val caption = state.settings.caption
-            val captionSummary = buildString {
-                append(if (caption.stripOldHashtags) "Lọc tag cũ" else "Giữ tag cũ")
-                append(" • ")
-                append(caption.defaultHashtags.ifBlank { "Chưa có hashtag" })
+            val captionSummary = caption.defaultHashtags.ifBlank {
+                if (caption.stripOldHashtags) "Lọc # cũ" else "Mặc định"
             }
 
             Row(
@@ -562,8 +542,8 @@ fun HomeScreen(viewModel: MainViewModel) {
                     onClick = { activeSheet = ActiveSheet.CAPTION }
                 )
                 NeoFeatureTile(
-                    title = "Lịch sử xuất",
-                    subtitle = if (state.history.isEmpty()) "Chưa có video" else "${state.history.size} video đã xử lý",
+                    title = "Lịch sử",
+                    subtitle = if (state.history.isEmpty()) "Trống" else "${state.history.size} video",
                     icon = Icons.Rounded.History,
                     cardColor = NeoPalette.PinkBg,
                     badgeColor = NeoPalette.PinkAccent,
@@ -595,24 +575,13 @@ fun HomeScreen(viewModel: MainViewModel) {
                         badgeColor = NeoPalette.SkyAccent,
                         size = 40.dp
                     )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Tải xuống",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Text(
-                            text = if (state.processedVideo != null) {
-                                "Lưu video hiện tại vào Download/AutoReup hoặc tải link mới"
-                            } else {
-                                "Tải video không logo vào thư mục Download trên máy"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                    Text(
+                        text = "Tải xuống",
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f)
+                    )
                     NeoTagChip(
-                        text = if (downloadableCount > 0) "$downloadableCount video" else "Mở tải xuống",
+                        text = if (downloadableCount > 0) "$downloadableCount video" else "Mở",
                         backgroundColor = NeoPalette.White
                     )
                 }
@@ -823,16 +792,19 @@ private fun ReadyPublishCard(
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (isDownloadOnly) "Đã tải sạch • Bản gốc" else "Bước 4 • Sẵn sàng đăng",
+                            text = if (isDownloadOnly) "Bản gốc" else "Sẵn sàng đăng",
                             style = MaterialTheme.typography.titleMedium,
-                            maxLines = 2,
+                            maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                        val sizeLine = buildString {
+                            append("${processed.width}x${processed.height} • $sizeMb")
+                            if (processed.savedToDevice) append(" • Đã lưu")
+                        }
                         Text(
-                            text = "${processed.width}x${processed.height} • $sizeMb • " +
-                                if (processed.savedToDevice) "Đã lưu Download/AutoReup" else "Chưa lưu ra máy (chỉ để đăng)",
+                            text = sizeLine,
                             style = MaterialTheme.typography.bodySmall,
-                            maxLines = 2,
+                            maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -867,7 +839,7 @@ private fun ReadyPublishCard(
 
             if (isDownloadOnly && canReprocess) {
                 NeoBrutalButton(
-                    text = "Lách & Đóng nhãn tiếp (Bước 2–4)",
+                    text = "Xử lý & Đóng nhãn",
                     icon = Icons.Rounded.Bolt,
                     containerColor = NeoPalette.MintBg,
                     onClick = onReprocess
@@ -877,7 +849,7 @@ private fun ReadyPublishCard(
             OutlinedTextField(
                 value = editableCaption,
                 onValueChange = onCaptionChange,
-                label = { Text("Tiêu đề + Hashtag (đã copy vào Clipboard)") },
+                label = { Text("Tiêu đề & Hashtag") },
                 modifier = Modifier.fillMaxWidth(),
                 minLines = 2,
                 maxLines = 4,

@@ -18,7 +18,6 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.BitmapOverlay
 import androidx.media3.effect.Contrast
 import androidx.media3.effect.Crop
-import androidx.media3.effect.GaussianBlurWithFrameOverlaid
 import androidx.media3.effect.HslAdjustment
 import androidx.media3.effect.MatrixTransformation
 import androidx.media3.effect.OverlayEffect
@@ -239,24 +238,11 @@ class VideoProcessor(private val context: Context) {
                     val preW = VideoMath.makeEven(framingLayout.innerWidthPx)
                     val preH = VideoMath.makeEven(framingLayout.innerHeightPx)
                     add(
-                        Presentation.createForWidthAndHeight(
-                            preW,
-                            preH,
-                            Presentation.LAYOUT_SCALE_TO_FIT
-                        )
-                    )
-                    add(
-                        GaussianBlurWithFrameOverlaid(
-                            24f,
-                            preW.toFloat() / outputWidth.toFloat(),
-                            preH.toFloat() / outputHeight.toFloat()
-                        )
-                    )
-                    add(
-                        Presentation.createForWidthAndHeight(
-                            outputWidth,
-                            outputHeight,
-                            Presentation.LAYOUT_STRETCH_TO_FIT
+                        FastAmbientBlurEffect(
+                            outputWidth = outputWidth,
+                            outputHeight = outputHeight,
+                            innerBoxWidth = preW,
+                            innerBoxHeight = preH
                         )
                     )
                 }
@@ -388,12 +374,17 @@ class VideoProcessor(private val context: Context) {
 
         val holder = ProgressHolder()
         progressScope.launch {
+            var lastReportedPct = -1
             while (isActive && continuation.isActive) {
                 val state = transformer.getProgress(holder)
                 if (state == Transformer.PROGRESS_STATE_AVAILABLE) {
-                    onProgress(holder.progress.coerceIn(0, 99))
+                    val pct = holder.progress.coerceIn(0, 99)
+                    if (pct != lastReportedPct) {
+                        lastReportedPct = pct
+                        onProgress(pct)
+                    }
                 }
-                delay(250)
+                delay(300)
             }
         }
 

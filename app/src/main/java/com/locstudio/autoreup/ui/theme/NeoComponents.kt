@@ -289,8 +289,7 @@ fun NeoFeatureTile(
                     lineHeight = 15.sp
                 ),
                 textAlign = TextAlign.Center,
-                minLines = 2,
-                maxLines = 3,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }

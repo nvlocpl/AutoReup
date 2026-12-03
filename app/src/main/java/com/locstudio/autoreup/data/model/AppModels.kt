@@ -124,16 +124,16 @@ data class CaptionConfig(
 
 enum class VideoFramingMode(val label: String, val description: String) {
     SMART_BLUR_DUAL(
-        label = "Tối ưu YT + TikTok (Nền mờ)",
-        description = "Co nhẹ 90% trên nền mờ Video Blur: chống YouTube Shorts 20:9 cắt hai bên, không viền đen xấu"
+        label = "Nền mờ (YT + TT)",
+        description = "Khung 1080x1920 nền mờ"
     ),
     FULL_9_16_BLUR_OTHERS(
         label = "Tràn viền 9:16",
-        description = "Video 9:16 giữ tràn viền 100%; video 3:4, vuông, ngang tự thêm nền mờ 1080x1920"
+        description = "Tràn viền 9:16"
     ),
     SAFE_BLACK_BOX(
         label = "Khung đen 900px",
-        description = "Thu nội dung <= 900px rộng căn giữa khung 1080x1920 nền đen thuần #000000"
+        description = "Khung đen #000000"
     )
 }
 

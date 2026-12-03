@@ -220,19 +220,8 @@ fun WatermarkPositionEditorDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Kéo chỉnh vị trí nhãn",
+                            text = "Vị trí nhãn",
                             style = MaterialTheme.typography.titleLarge
-                        )
-                        val layoutStyleTag = when {
-                            safeLayout.isFullBleed -> "Tràn viền 9:16"
-                            safeLayout.useBlurBackground -> "Nền mờ"
-                            else -> "Nền đen #000000"
-                        }
-                        Text(
-                            text = "1080x1920 • Vùng nét ${safeLayout.innerWidthPx}x${safeLayout.innerHeightPx} • $layoutStyleTag",
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -282,8 +271,8 @@ fun WatermarkPositionEditorDialog(
                     VideoFramingMode.entries.forEach { modeOption ->
                         val isFramingSelected = selectedFraming == modeOption
                         val shortName = when (modeOption) {
-                            VideoFramingMode.SMART_BLUR_DUAL -> "Nền mờ YT+TT"
-                            VideoFramingMode.FULL_9_16_BLUR_OTHERS -> "Tràn viền 9:16"
+                            VideoFramingMode.SMART_BLUR_DUAL -> "Nền mờ"
+                            VideoFramingMode.FULL_9_16_BLUR_OTHERS -> "Tràn viền"
                             VideoFramingMode.SAFE_BLACK_BOX -> "Khung đen"
                         }
                         Box(

@@ -113,7 +113,7 @@ fun AntiDupSettingsSheet(
                 .padding(horizontal = 18.dp, vertical = 8.dp)
         ) {
             Text(
-                text = "Bước 2 • Lách thuật toán",
+                text = "Lách thuật toán",
                 style = MaterialTheme.typography.titleLarge
             )
             Spacer(modifier = Modifier.height(10.dp))
@@ -124,13 +124,11 @@ fun AntiDupSettingsSheet(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Bật xử lý tránh trùng lặp", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            "Đổi tốc độ, zoom khung, chỉnh màu & xóa metadata",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
+                    Text(
+                        text = "Bật lách thuật toán",
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f)
+                    )
                     Switch(
                         checked = local.enabled,
                         onCheckedChange = { local = local.copy(enabled = it) },
@@ -180,7 +178,7 @@ fun AntiDupSettingsSheet(
             Spacer(modifier = Modifier.height(14.dp))
 
             SliderControl(
-                label = "Tốc độ video + âm thanh",
+                label = "Tốc độ",
                 valueText = String.format(Locale.US, "%.2fx", local.speedMultiplier),
                 value = local.speedMultiplier,
                 valueRange = 1.00f..1.15f,
@@ -188,7 +186,7 @@ fun AntiDupSettingsSheet(
                 onValueChange = { local = local.copy(speedMultiplier = (it * 100f).roundToInt() / 100f) }
             )
             SliderControl(
-                label = "Zoom cắt viền trung tâm",
+                label = "Zoom viền",
                 valueText = "${local.zoomPercent.roundToInt()}%",
                 value = local.zoomPercent,
                 valueRange = 100f..115f,
@@ -196,7 +194,7 @@ fun AntiDupSettingsSheet(
                 onValueChange = { local = local.copy(zoomPercent = it.roundToInt().toFloat()) }
             )
             SliderControl(
-                label = "Chỉnh nhẹ ánh sáng",
+                label = "Ánh sáng",
                 valueText = "${if (local.brightnessBoost >= 0) "+" else ""}${local.brightnessBoost.roundToInt()}",
                 value = local.brightnessBoost,
                 valueRange = -15f..15f,
@@ -204,7 +202,7 @@ fun AntiDupSettingsSheet(
                 onValueChange = { local = local.copy(brightnessBoost = it.roundToInt().toFloat()) }
             )
             SliderControl(
-                label = "Chỉnh nhẹ tương phản",
+                label = "Tương phản",
                 valueText = String.format(Locale.US, "%+.2f", local.contrastBoost),
                 value = local.contrastBoost,
                 valueRange = -0.20f..0.20f,
@@ -214,7 +212,7 @@ fun AntiDupSettingsSheet(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            Text("Chuẩn khung hình 1080x1920 (YouTube & TikTok)", style = MaterialTheme.typography.titleMedium)
+            Text("Khung hình 9:16", style = MaterialTheme.typography.titleMedium)
             Spacer(modifier = Modifier.height(6.dp))
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -229,15 +227,10 @@ fun AntiDupSettingsSheet(
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = localFraming.description,
-                style = MaterialTheme.typography.bodySmall
-            )
 
             Spacer(modifier = Modifier.height(12.dp))
             NeoBrutalButton(
-                text = "Lưu cấu hình lách thuật toán",
+                text = "Lưu",
                 containerColor = NeoPalette.MintBg,
                 onClick = {
                     onSave(local, localFraming)
@@ -282,7 +275,7 @@ fun BrandSettingsSheet(
                 .padding(horizontal = 18.dp, vertical = 8.dp)
         ) {
             Text(
-                text = "Bước 3 • Đóng nhãn thương hiệu",
+                text = "Thương hiệu",
                 style = MaterialTheme.typography.titleLarge
             )
             Spacer(modifier = Modifier.height(10.dp))
@@ -308,10 +301,10 @@ fun BrandSettingsSheet(
             OutlinedTextField(
                 value = local.channelName,
                 onValueChange = { local = local.copy(channelName = it) },
-                label = { Text("Dòng chữ chính (Tên kênh / 1 dòng)") },
+                label = { Text("Dòng chính") },
                 placeholder = {
                     Text(
-                        "vd: @TenKenh hoặc chữ muốn gắn",
+                        "@TenKenh",
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -336,29 +329,13 @@ fun BrandSettingsSheet(
 
             Spacer(modifier = Modifier.height(10.dp))
             val hasSubLine = local.subText.isNotBlank()
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Chế độ chữ:",
-                    style = MaterialTheme.typography.titleMedium
-                )
-                NeoTagChip(
-                    text = if (hasSubLine) "2 dòng • Trên + Dưới" else "1 dòng • ${WatermarkStyle.entries.size} kiểu",
-                    backgroundColor = if (hasSubLine) NeoPalette.MintBg else NeoPalette.SkyBg
-                )
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
             OutlinedTextField(
                 value = local.subText,
                 onValueChange = { local = local.copy(subText = it) },
-                label = { Text("Dòng chữ phụ bên dưới (bỏ trống = 1 dòng)") },
+                label = { Text("Dòng phụ (tùy chọn)") },
                 placeholder = {
                     Text(
-                        "vd: mỗi ngày (để trống để dùng tem 1 dòng)",
+                        "Bỏ trống = 1 dòng",
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -452,7 +429,7 @@ fun BrandSettingsSheet(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Kiểu chữ dòng trên / 1 dòng (${WatermarkStyle.entries.size})",
+                        text = "Kiểu chữ chính",
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.weight(1f).padding(end = 8.dp)
                     )
@@ -498,12 +475,12 @@ fun BrandSettingsSheet(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Kiểu chữ dòng dưới (${WatermarkSubStyle.entries.size})",
+                        text = "Kiểu chữ phụ",
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.weight(1f).padding(end = 8.dp)
                     )
                     NeoTagChip(
-                        text = if (hasSubLine) local.subStyle.label else "Nhập dòng phụ để dùng",
+                        text = if (hasSubLine) local.subStyle.label else "Trống",
                         backgroundColor = if (hasSubLine) NeoPalette.MintBg else NeoPalette.SoftGray
                     )
                 }
@@ -582,7 +559,7 @@ fun BrandSettingsSheet(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = if (logoBitmap != null) "Đã lưu PNG trên máy" else "Chưa chọn ảnh PNG",
+                                text = if (logoBitmap != null) "Đã chọn PNG" else "Chưa có PNG",
                                 style = MaterialTheme.typography.bodySmall,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
@@ -599,7 +576,7 @@ fun BrandSettingsSheet(
             }
 
             Spacer(modifier = Modifier.height(12.dp))
-            Text("Vị trí (Tối ưu Safe Zone TikTok/Shorts)", style = MaterialTheme.typography.titleMedium)
+            Text("Vị trí nhãn", style = MaterialTheme.typography.titleMedium)
             Spacer(modifier = Modifier.height(8.dp))
 
             Row(
@@ -643,7 +620,7 @@ fun BrandSettingsSheet(
 
             Spacer(modifier = Modifier.height(8.dp))
             NeoBrutalButton(
-                text = "Kéo tự do vị trí trên khung video",
+                text = "Kéo chỉnh vị trí",
                 icon = Icons.Rounded.OpenWith,
                 containerColor = NeoPalette.SkyBg,
                 onClick = { showPositionDragDialog = true }
@@ -651,7 +628,7 @@ fun BrandSettingsSheet(
 
             Spacer(modifier = Modifier.height(12.dp))
             SliderControl(
-                label = "Độ mờ (Opacity)",
+                label = "Độ mờ",
                 valueText = "${local.opacityPercent}%",
                 value = local.opacityPercent.toFloat(),
                 valueRange = 15f..100f,
@@ -659,7 +636,7 @@ fun BrandSettingsSheet(
                 onValueChange = { local = local.copy(opacityPercent = it.roundToInt()) }
             )
             SliderControl(
-                label = "Kích thước nhãn (% chiều rộng)",
+                label = "Cỡ nhãn",
                 valueText = "${local.scalePercent}%",
                 value = local.scalePercent.toFloat(),
                 valueRange = 12f..50f,
@@ -669,7 +646,7 @@ fun BrandSettingsSheet(
 
             Spacer(modifier = Modifier.height(8.dp))
             NeoBrutalButton(
-                text = "Lưu cấu hình thương hiệu",
+                text = "Lưu",
                 containerColor = NeoPalette.PeachBg,
                 onClick = {
                     onSave(local.copy(logoPath = config.logoPath))
@@ -806,7 +783,7 @@ fun CaptionSettingsSheet(
                 .padding(horizontal = 18.dp, vertical = 8.dp)
         ) {
             Text(
-                text = "Bước 4 • Lọc tiêu đề & Hashtag",
+                text = "Tiêu đề & Hashtag",
                 style = MaterialTheme.typography.titleLarge
             )
             Spacer(modifier = Modifier.height(10.dp))
@@ -819,7 +796,7 @@ fun CaptionSettingsSheet(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Xóa hết #hashtag cũ của video gốc",
+                            text = "Xóa #hashtag cũ",
                             style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.weight(1f)
                         )
@@ -835,7 +812,7 @@ fun CaptionSettingsSheet(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Xóa luôn @tên_kênh cũ trong tiêu đề",
+                            text = "Xóa @tên cũ",
                             style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.weight(1f)
                         )
@@ -852,7 +829,7 @@ fun CaptionSettingsSheet(
             OutlinedTextField(
                 value = local.defaultHashtags,
                 onValueChange = { local = local.copy(defaultHashtags = it) },
-                label = { Text("Bộ hashtag mặc định của Lộc") },
+                label = { Text("Hashtag mặc định") },
                 placeholder = { Text("#shorts #tiktok #xuhuong #viral") },
                 modifier = Modifier.fillMaxWidth(),
                 minLines = 2,
@@ -866,7 +843,7 @@ fun CaptionSettingsSheet(
             )
 
             Spacer(modifier = Modifier.height(12.dp))
-            Text("Xem trước kết quả sau khi lọc:", style = MaterialTheme.typography.titleMedium)
+            Text("Xem trước", style = MaterialTheme.typography.titleMedium)
             Spacer(modifier = Modifier.height(6.dp))
             NeoBrutalCard(containerColor = NeoPalette.White, contentPadding = PaddingValues(12.dp)) {
                 Text(text = previewText, style = MaterialTheme.typography.bodyMedium)
@@ -874,7 +851,7 @@ fun CaptionSettingsSheet(
 
             Spacer(modifier = Modifier.height(14.dp))
             NeoBrutalButton(
-                text = "Lưu bộ hashtag mặc định",
+                text = "Lưu",
                 containerColor = NeoPalette.SkyBg,
                 onClick = {
                     onSave(local.copy(defaultHashtags = CaptionProcessor.normalizeHashtags(local.defaultHashtags)))
@@ -919,7 +896,7 @@ fun DownloadSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = "Tải xuống video về máy",
+                text = "Tải xuống",
                 style = MaterialTheme.typography.titleLarge
             )
 
@@ -939,7 +916,7 @@ fun DownloadSheet(
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = if (currentProcessed.isProcessed) "Video đã xử lý đang mở" else "Video sạch đang mở",
+                                    text = if (currentProcessed.isProcessed) "Video đã xử lý" else "Video bản gốc",
                                     style = MaterialTheme.typography.titleMedium
                                 )
                                 Text(
@@ -949,7 +926,7 @@ fun DownloadSheet(
                             }
                         }
                         NeoBrutalButton(
-                            text = "Lưu vào thư mục Download/AutoReup",
+                            text = "Lưu về máy",
                             icon = Icons.Rounded.Download,
                             containerColor = NeoPalette.YellowBg,
                             onClick = onDownloadCurrent
@@ -961,7 +938,7 @@ fun DownloadSheet(
             NeoBrutalCard(containerColor = NeoPalette.SkyBg, contentPadding = PaddingValues(13.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Tải nhanh video TikTok không logo",
+                        text = "Tải không logo",
                         style = MaterialTheme.typography.titleMedium
                     )
                     OutlinedTextField(
@@ -969,7 +946,7 @@ fun DownloadSheet(
                         onValueChange = { linkInput = it },
                         placeholder = {
                             Text(
-                                "https://vt.tiktok.com/... hoặc dán đoạn Share",
+                                "https://vt.tiktok.com/...",
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -985,7 +962,7 @@ fun DownloadSheet(
                         )
                     )
                     NeoBrutalButton(
-                        text = if (isBusy) "Đang tải video..." else "Tải xuống về máy ngay",
+                        text = if (isBusy) "Đang tải..." else "Tải về máy",
                         icon = Icons.Rounded.Download,
                         containerColor = NeoPalette.YellowBg,
                         enabled = !isBusy,
@@ -998,14 +975,14 @@ fun DownloadSheet(
             }
 
             Text(
-                text = "Video đã lưu trên máy (${localItems.size})",
+                text = "Đã lưu (${localItems.size})",
                 style = MaterialTheme.typography.titleMedium
             )
 
             if (localItems.isEmpty()) {
                 NeoBrutalCard(containerColor = NeoPalette.White, contentPadding = PaddingValues(12.dp)) {
                     Text(
-                        text = "Chưa có video nào được lưu. Dán link ở trên rồi bấm Tải xuống để lưu thẳng vào Download/AutoReup!",
+                        text = "Chưa có video nào.",
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
@@ -1055,7 +1032,7 @@ fun HistorySheet(
                 .padding(horizontal = 18.dp, vertical = 8.dp)
         ) {
             Text(
-                text = "Video đã xử lý gần đây (${items.size})",
+                text = "Lịch sử (${items.size})",
                 style = MaterialTheme.typography.titleLarge
             )
             Spacer(modifier = Modifier.height(10.dp))
@@ -1063,7 +1040,7 @@ fun HistorySheet(
             if (items.isEmpty()) {
                 NeoBrutalCard(containerColor = NeoPalette.PinkBg) {
                     Text(
-                        text = "Chưa có video nào được render. Dán link TikTok ở màn hình chính để chạy ngay!",
+                        text = "Chưa có video nào.",
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
@@ -1201,7 +1178,7 @@ fun AppSettingsSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Cài đặt ứng dụng",
+                    text = "Cài đặt",
                     style = MaterialTheme.typography.titleLarge
                 )
                 NeoTagChip(text = "v$currentVersion", backgroundColor = NeoPalette.MintBg)
@@ -1213,16 +1190,11 @@ fun AppSettingsSheet(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                        Text(
-                            text = "Tự chạy khi nhận Share từ TikTok",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Text(
-                            text = "Share link từ TikTok sang sẽ tự chạy luôn 4 bước, khỏi dán tay",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
+                    Text(
+                        text = "Tự chạy khi Share",
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp)
+                    )
                     Switch(
                         checked = autoRunOnShare,
                         onCheckedChange = onToggleAutoRunOnShare,
@@ -1236,22 +1208,10 @@ fun AppSettingsSheet(
 
             NeoBrutalCard(containerColor = NeoPalette.White, contentPadding = PaddingValues(13.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text(
-                                text = "Phiên bản & Cập nhật",
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                            Text(
-                                text = "Phiên bản hiện tại: v$currentVersion",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                    }
+                    Text(
+                        text = "Cập nhật (v$currentVersion)",
+                        style = MaterialTheme.typography.titleMedium
+                    )
 
                     NeoBrutalButton(
                         text = if (updateState.checking) "Đang kiểm tra..." else "Kiểm tra bản mới",

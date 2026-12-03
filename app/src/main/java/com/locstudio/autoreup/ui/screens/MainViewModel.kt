@@ -59,7 +59,7 @@ data class MainUiState(
     val urlInput: String = "",
     val stage: PipelineStage = PipelineStage.IDLE,
     val progressPercent: Int = 0,
-    val statusMessage: String = "Dán link TikTok hoặc bấm Share từ TikTok sang",
+    val statusMessage: String = "Dán link TikTok",
     val errorMessage: String? = null,
     val lastWasDownloadOnly: Boolean = false,
     val downloadedVideo: DownloadedVideo? = null,
@@ -162,7 +162,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 urlInput = "",
                 stage = PipelineStage.IDLE,
                 progressPercent = 0,
-                statusMessage = "Dán link TikTok hoặc bấm Share từ TikTok sang",
+                statusMessage = "Dán link TikTok",
                 errorMessage = null,
                 downloadedVideo = null,
                 processedVideo = null,
@@ -170,12 +170,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         if (announce) {
-            reportAction("✓ Đã làm mới, sẵn sàng cho video tiếp theo")
+            reportAction("✓ Đã làm mới")
         }
     }
 
     fun reportMissingLink() {
-        reportAction("Hãy dán link TikTok trước khi thực hiện", isError = true)
+        reportAction("Hãy dán link TikTok", isError = true)
     }
 
     fun notifyDownloadCancelled() {
@@ -203,13 +203,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         pipelineJob?.cancel()
         pipelineJob = viewModelScope.launch {
             val currentSettings = settingsRepo.settingsFlow.first()
-            val stepLabel = if (downloadOnly) "Tải sạch" else "Bước 1/4"
             _uiState.update {
                 it.copy(
                     stage = PipelineStage.DOWNLOADING,
                     progressPercent = 0,
                     lastWasDownloadOnly = downloadOnly,
-                    statusMessage = "$stepLabel: Đang lấy video sạch không logo...",
+                    statusMessage = "Đang tải video...",
                     errorMessage = null,
                     processedVideo = null
                 )
@@ -218,10 +217,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val downloadResult = downloader.downloadCleanVideo(
                 rawInput = rawUrl,
                 onStatus = { msg ->
-                    _uiState.update { it.copy(statusMessage = "$stepLabel: $msg") }
+                    _uiState.update { it.copy(statusMessage = msg) }
                 },
                 onProgress = { pct ->
-                    _uiState.update { it.copy(progressPercent = pct) }
+                    _uiState.update { state ->
+                        if (state.progressPercent == pct) state else state.copy(progressPercent = pct)
+                    }
                 }
             )
 
@@ -314,7 +315,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     editableCaption = finalCaption,
                     stage = PipelineStage.PROCESSING,
                     progressPercent = 0,
-                    statusMessage = "Bước 2–3/4: Đang lách thuật toán & chèn thương hiệu..."
+                    statusMessage = "Đang xử lý video..."
                 )
             }
 
@@ -364,7 +365,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     progressPercent = 0,
                     editableCaption = rebuiltCaption,
                     errorMessage = null,
-                    statusMessage = "Đang xuất lại video với cấu hình mới..."
+                    statusMessage = "Đang xuất lại video..."
                 )
             }
             val sourceMeta = downloaded.copy(localFilePath = existingSourcePath)
@@ -414,7 +415,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             brand = settings.brand,
             framingMode = settings.framingMode,
             onProgress = { pct ->
-                _uiState.update { it.copy(progressPercent = pct) }
+                _uiState.update { state ->
+                    if (state.progressPercent == pct) state else state.copy(progressPercent = pct)
+                }
             }
         )
 
@@ -459,10 +462,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 stage = PipelineStage.READY,
                 progressPercent = 100,
                 processedVideo = processed,
-                statusMessage = "Bước 4/4: Xử lý xong (chưa lưu ra máy — chỉ để đăng)!"
+                statusMessage = "Xử lý xong"
             )
         }
-        reportAction("✓ Đã xử lý xong & copy tiêu đề! Chưa lưu ra máy — chọn nền tảng để đăng.")
+        reportAction("✓ Xử lý xong • Đã copy tiêu đề!")
     }
 
     fun publishTo(target: PublishTarget) {
@@ -485,7 +488,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         publisher.copyCaptionToClipboard(caption)
-        reportAction("✓ Đã copy tiêu đề + hashtag vào Clipboard!")
+        reportAction("✓ Đã copy tiêu đề!")
     }
 
     fun downloadCurrentVideoToDevice() {
@@ -520,7 +523,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         state
                     }
                 }
-                reportAction("✓ Đã tải xuống & lưu về máy: Download/AutoReup/${sourceFile.name}")
+                reportAction("✓ Đã lưu: Download/AutoReup/${sourceFile.name}")
             } else {
                 reportAction("✕ Lưu về máy thất bại — kiểm tra quyền bộ nhớ hoặc thử Share khác", isError = true)
             }
