@@ -172,4 +172,26 @@ object VideoMath {
         val clamped = value.coerceAtLeast(2)
         return if (clamped % 2 == 0) clamped else clamped - 1
     }
+
+    /**
+     * Computes a generous hardware H.264 VBR target bitrate (`24..38 Mbps` for `1080x1920`) so
+     * re-encoded frames preserve fine facial, hair, and text details without compression blur.
+     */
+    fun computeHighQualityTargetBitrate(
+        sourceBitrateBps: Int,
+        outputWidth: Int = SHORTS_OUTPUT_WIDTH,
+        outputHeight: Int = SHORTS_OUTPUT_HEIGHT,
+        frameRate: Float = 30f
+    ): Int {
+        val areaScale = ((outputWidth.toLong() * outputHeight.toLong()).toFloat() /
+            (SHORTS_OUTPUT_WIDTH * SHORTS_OUTPUT_HEIGHT).toFloat()).coerceIn(0.6f, 1.5f)
+        val fpsScale = (frameRate.takeIf { it > 0f } ?: 30f).div(30f).coerceIn(1.0f, 1.6f)
+        val baseTarget = (24_000_000f * areaScale * fpsScale).roundToInt()
+        val boostedSource = if (sourceBitrateBps > 0) {
+            (sourceBitrateBps.toLong() * 3L).coerceAtMost(38_000_000L).toInt()
+        } else {
+            0
+        }
+        return maxOf(baseTarget, boostedSource).coerceIn(18_000_000, 38_000_000)
+    }
 }

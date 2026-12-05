@@ -3,6 +3,7 @@ package com.locstudio.autoreup.media
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Matrix
+import android.media.MediaCodecInfo
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
@@ -24,6 +25,7 @@ import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.StaticOverlaySettings
 import androidx.media3.effect.TextureOverlay
+import androidx.media3.transformer.AudioEncoderSettings
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.EditedMediaItem
@@ -33,6 +35,7 @@ import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
+import androidx.media3.transformer.VideoEncoderSettings
 import com.locstudio.autoreup.data.model.AntiDupConfig
 import com.locstudio.autoreup.data.model.BrandConfig
 import com.locstudio.autoreup.data.model.VideoFramingMode
@@ -82,9 +85,16 @@ class VideoProcessor(private val context: Context) {
         val outputWidth = framingLayout.outputWidth
         val outputHeight = framingLayout.outputHeight
 
-        val hasAudio = withContext(Dispatchers.IO) {
-            hasAudioTrack(inputFile)
+        val sourceInfo = withContext(Dispatchers.IO) {
+            inspectSourceMediaInfo(inputFile)
         }
+        val targetBitrateBps = VideoMath.computeHighQualityTargetBitrate(
+            sourceBitrateBps = sourceInfo.videoBitrateBps,
+            outputWidth = outputWidth,
+            outputHeight = outputHeight,
+            frameRate = sourceInfo.frameRate
+        )
+        val hasAudio = sourceInfo.hasAudio
         val exportDir = withContext(Dispatchers.IO) {
             MediaStorageHelper.getExportDir(context)
         }
@@ -124,7 +134,13 @@ class VideoProcessor(private val context: Context) {
 
         val primaryResult = runCatching {
             withContext(Dispatchers.Main) {
-                runTransformerOnMain(primaryComposition, outputFile, onProgress)
+                runTransformerOnMain(
+                    composition = primaryComposition,
+                    outputFile = outputFile,
+                    targetBitrateBps = targetBitrateBps,
+                    enableHighQualityEncoder = true,
+                    onProgress = onProgress
+                )
             }
         }
 
@@ -151,7 +167,13 @@ class VideoProcessor(private val context: Context) {
                 hdrMode = Composition.HDR_MODE_EXPERIMENTAL_FORCE_INTERPRET_HDR_AS_SDR
             )
             withContext(Dispatchers.Main) {
-                runTransformerOnMain(compatComposition, outputFile, onProgress)
+                runTransformerOnMain(
+                    composition = compatComposition,
+                    outputFile = outputFile,
+                    targetBitrateBps = targetBitrateBps,
+                    enableHighQualityEncoder = false,
+                    onProgress = onProgress
+                )
             }
         }
 
@@ -225,24 +247,25 @@ class VideoProcessor(private val context: Context) {
             }
 
             when {
+                includeAntiDupShaders -> {
+                    val preW = if (framingLayout.isFullBleed) outputWidth else VideoMath.makeEven(framingLayout.innerWidthPx)
+                    val preH = if (framingLayout.isFullBleed) outputHeight else VideoMath.makeEven(framingLayout.innerHeightPx)
+                    add(
+                        FastAmbientBlurEffect(
+                            outputWidth = outputWidth,
+                            outputHeight = outputHeight,
+                            innerBoxWidth = preW,
+                            innerBoxHeight = preH,
+                            useBlurBackground = framingLayout.useBlurBackground
+                        )
+                    )
+                }
                 framingLayout.isFullBleed -> {
                     add(
                         Presentation.createForWidthAndHeight(
                             outputWidth,
                             outputHeight,
                             Presentation.LAYOUT_SCALE_TO_FIT
-                        )
-                    )
-                }
-                includeAntiDupShaders && framingLayout.useBlurBackground -> {
-                    val preW = VideoMath.makeEven(framingLayout.innerWidthPx)
-                    val preH = VideoMath.makeEven(framingLayout.innerHeightPx)
-                    add(
-                        FastAmbientBlurEffect(
-                            outputWidth = outputWidth,
-                            outputHeight = outputHeight,
-                            innerBoxWidth = preW,
-                            innerBoxHeight = preH
                         )
                     )
                 }
@@ -305,15 +328,53 @@ class VideoProcessor(private val context: Context) {
             .build()
     }
 
-    private fun hasAudioTrack(file: File): Boolean {
+    private data class SourceMediaInfo(
+        val hasAudio: Boolean,
+        val videoBitrateBps: Int,
+        val frameRate: Float
+    )
+
+    private fun inspectSourceMediaInfo(file: File): SourceMediaInfo {
         val extractor = MediaExtractor()
         return try {
             extractor.setDataSource(file.absolutePath)
-            (0 until extractor.trackCount).any { i ->
-                extractor.getTrackFormat(i).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
+            var hasAudio = false
+            var videoBitrate = 0
+            var frameRate = 30f
+            var durationUs = 0L
+
+            for (i in 0 until extractor.trackCount) {
+                val fmt = extractor.getTrackFormat(i)
+                val mime = fmt.getString(MediaFormat.KEY_MIME).orEmpty()
+                if (mime.startsWith("audio/")) {
+                    hasAudio = true
+                } else if (mime.startsWith("video/") && videoBitrate == 0) {
+                    if (fmt.containsKey(MediaFormat.KEY_BIT_RATE)) {
+                        videoBitrate = runCatching { fmt.getInteger(MediaFormat.KEY_BIT_RATE) }.getOrDefault(0)
+                    }
+                    if (fmt.containsKey(MediaFormat.KEY_FRAME_RATE)) {
+                        frameRate = runCatching { fmt.getFloat(MediaFormat.KEY_FRAME_RATE) }.getOrNull()
+                            ?: runCatching { fmt.getInteger(MediaFormat.KEY_FRAME_RATE).toFloat() }.getOrNull()
+                            ?: 30f
+                    }
+                    if (fmt.containsKey(MediaFormat.KEY_DURATION)) {
+                        durationUs = runCatching { fmt.getLong(MediaFormat.KEY_DURATION) }.getOrDefault(0L)
+                    }
+                }
             }
+
+            if (videoBitrate <= 0 && durationUs > 0L && file.length() > 0L) {
+                val estBps = (file.length() * 8_000_000L / durationUs).coerceIn(0L, 40_000_000L).toInt()
+                videoBitrate = estBps
+            }
+
+            SourceMediaInfo(
+                hasAudio = hasAudio,
+                videoBitrateBps = videoBitrate,
+                frameRate = frameRate.coerceIn(15f, 120f)
+            )
         } catch (_: Exception) {
-            true
+            SourceMediaInfo(hasAudio = true, videoBitrateBps = 0, frameRate = 30f)
         } finally {
             runCatching { extractor.release() }
         }
@@ -323,13 +384,31 @@ class VideoProcessor(private val context: Context) {
     private suspend fun runTransformerOnMain(
         composition: Composition,
         outputFile: File,
+        targetBitrateBps: Int,
+        enableHighQualityEncoder: Boolean,
         onProgress: (Int) -> Unit
     ) = suspendCancellableCoroutine<Unit> { continuation ->
         val progressScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
-        val encoderFactory = DefaultEncoderFactory.Builder(context)
-            .setEnableFallback(true)
-            .build()
+        val encoderFactory = if (enableHighQualityEncoder) {
+            val videoSettings = VideoEncoderSettings.Builder()
+                .setBitrate(targetBitrateBps)
+                .setBitrateMode(MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR)
+                .setiFrameIntervalSeconds(1.0f)
+                .build()
+            val audioSettings = AudioEncoderSettings.Builder()
+                .setBitrate(192_000)
+                .build()
+            DefaultEncoderFactory.Builder(context)
+                .setRequestedVideoEncoderSettings(videoSettings)
+                .setRequestedAudioEncoderSettings(audioSettings)
+                .setEnableFallback(true)
+                .build()
+        } else {
+            DefaultEncoderFactory.Builder(context)
+                .setEnableFallback(true)
+                .build()
+        }
 
         val transformer = Transformer.Builder(context)
             .setVideoMimeType(MimeTypes.VIDEO_H264)

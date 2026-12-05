@@ -134,4 +134,16 @@ class VideoMathTest {
         assertEquals(950f / 1080f, sharpXWide, 0.001f)
         assertEquals(534f / 1920f, sharpYWide, 0.001f)
     }
+
+    @Test
+    fun `high quality target bitrate scales up safely for 30fps, 60fps, and high-bitrate sources`() {
+        val standard30 = VideoMath.computeHighQualityTargetBitrate(3_000_000, 1080, 1920, 30f)
+        assertEquals(24_000_000, standard30)
+
+        val smooth60 = VideoMath.computeHighQualityTargetBitrate(6_000_000, 1080, 1920, 60f)
+        assertTrue(smooth60 in 36_000_000..38_000_000)
+
+        val highSource = VideoMath.computeHighQualityTargetBitrate(15_000_000, 1080, 1920, 30f)
+        assertEquals(38_000_000, highSource)
+    }
 }

@@ -15,17 +15,18 @@ import com.google.common.util.concurrent.MoreExecutors
 import java.util.concurrent.Executor
 
 /**
- * High-speed ambient blur + sharp center frame composite effect for 9:16 video export.
- * Renders the Gaussian background blur onto 1/4-to-1/6 resolution intermediate textures
- * instead of convolving full 1080x1920 frames, cutting GPU texture load by ~70x while
- * keeping smooth ambient framing and full-resolution center video sharpness.
+ * Single-stage 9:16 compositor for sharp export with optional 1/4-to-1/6 resolution ambient blur.
+ * Applies Contrast-Adaptive Luminance Sharpening (CAS) directly when drawing the foreground video
+ * to eliminate bilinear scaling softness without halos, chroma shift, or UI lag.
  */
 @OptIn(UnstableApi::class)
 class FastAmbientBlurEffect(
     private val outputWidth: Int = VideoMath.SHORTS_OUTPUT_WIDTH,
     private val outputHeight: Int = VideoMath.SHORTS_OUTPUT_HEIGHT,
     private val innerBoxWidth: Int,
-    private val innerBoxHeight: Int
+    private val innerBoxHeight: Int,
+    private val useBlurBackground: Boolean = true,
+    private val sharpenStrength: Float = DEFAULT_SHARPEN_STRENGTH
 ) : GlEffect {
 
     override fun toGlShaderProgram(context: Context, useHdr: Boolean): GlShaderProgram {
@@ -34,7 +35,9 @@ class FastAmbientBlurEffect(
             outputWidth = outputWidth,
             outputHeight = outputHeight,
             innerBoxWidth = innerBoxWidth,
-            innerBoxHeight = innerBoxHeight
+            innerBoxHeight = innerBoxHeight,
+            useBlurBackground = useBlurBackground,
+            sharpenStrength = sharpenStrength
         )
     }
 
@@ -45,6 +48,7 @@ class FastAmbientBlurEffect(
         const val DOWNSAMPLE_TEX_HEIGHT = 480
         const val BLUR_TEX_WIDTH = 180
         const val BLUR_TEX_HEIGHT = 320
+        const val DEFAULT_SHARPEN_STRENGTH = 0.55f
 
         /**
          * Computes centered texture UV crop spans `[cropX, cropY]` in `(0, 1]` so the blurred
@@ -113,7 +117,9 @@ private class FastAmbientBlurShaderProgram(
     private val outputWidth: Int,
     private val outputHeight: Int,
     private val innerBoxWidth: Int,
-    private val innerBoxHeight: Int
+    private val innerBoxHeight: Int,
+    private val useBlurBackground: Boolean,
+    private val sharpenStrength: Float
 ) : GlShaderProgram {
 
     private var inputListener: GlShaderProgram.InputListener = object : GlShaderProgram.InputListener {}
@@ -121,9 +127,10 @@ private class FastAmbientBlurShaderProgram(
     private var errorListener: GlShaderProgram.ErrorListener = GlShaderProgram.ErrorListener {}
     private var errorListenerExecutor: Executor = MoreExecutors.directExecutor()
 
-    private val downsampleProgram: GlProgram
-    private val blurProgram: GlProgram
-    private val copyProgram: GlProgram
+    private val downsampleProgram: GlProgram?
+    private val blurProgram: GlProgram?
+    private val copyProgram: GlProgram?
+    private val sharpCasProgram: GlProgram
 
     private val quadVertices = GlUtil.getNormalizedCoordinateBounds()
     private val identityMatrix = GlUtil.create4x4IdentityMatrix()
@@ -139,12 +146,20 @@ private class FastAmbientBlurShaderProgram(
     private var coverCropTexMatrix = identityMatrix
     private var sharpTransformMatrix = identityMatrix
     private var downsampleTexelOffset = floatArrayOf(0.001f, 0.001f)
+    private var sharpTexelSize = floatArrayOf(0.001f, 0.001f)
 
     init {
         try {
-            downsampleProgram = GlProgram(VERTEX_SHADER_GLSL, FRAGMENT_DOWNSAMPLE_GLSL)
-            blurProgram = GlProgram(VERTEX_SHADER_GLSL, FRAGMENT_SEPARABLE_BLUR_GLSL)
-            copyProgram = GlProgram(VERTEX_SHADER_GLSL, FRAGMENT_COPY_GLSL)
+            if (useBlurBackground) {
+                downsampleProgram = GlProgram(VERTEX_SHADER_GLSL, FRAGMENT_DOWNSAMPLE_GLSL)
+                blurProgram = GlProgram(VERTEX_SHADER_GLSL, FRAGMENT_SEPARABLE_BLUR_GLSL)
+                copyProgram = GlProgram(VERTEX_SHADER_GLSL, FRAGMENT_COPY_GLSL)
+            } else {
+                downsampleProgram = null
+                blurProgram = null
+                copyProgram = null
+            }
+            sharpCasProgram = GlProgram(VERTEX_SHADER_GLSL, FRAGMENT_SHARP_CAS_GLSL)
         } catch (e: GlUtil.GlException) {
             throw VideoFrameProcessingException(e)
         }
@@ -190,76 +205,95 @@ private class FastAmbientBlurShaderProgram(
             ensureConfigured(glObjectsProvider, inputTexture.width, inputTexture.height)
             outputTextureInUse = true
 
-            // Pass 1: 4-tap anti-aliased downsample + aspect cover crop -> 270x480
-            GlUtil.focusFramebufferUsingCurrentContext(
-                downsampleTexture.fboId,
-                downsampleTexture.width,
-                downsampleTexture.height
-            )
-            GlUtil.clearFocusedBuffers()
-            downsampleProgram.use()
-            downsampleProgram.setSamplerTexIdUniform("uTexSampler", inputTexture.texId, 0)
-            downsampleProgram.setBufferAttribute(
-                "aFramePosition",
-                quadVertices,
-                GlUtil.HOMOGENEOUS_COORDINATE_VECTOR_SIZE
-            )
-            downsampleProgram.setFloatsUniform("uTransformationMatrix", identityMatrix)
-            downsampleProgram.setFloatsUniform("uTexTransformationMatrix", coverCropTexMatrix)
-            downsampleProgram.setFloatsUniform("uTexelOffset", downsampleTexelOffset)
-            downsampleProgram.bindAttributesAndUniforms()
-            GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
-            GlUtil.checkGlError()
+            if (useBlurBackground && downsampleProgram != null && blurProgram != null && copyProgram != null) {
+                // Pass 1: 4-tap anti-aliased downsample + aspect cover crop -> 270x480
+                GlUtil.focusFramebufferUsingCurrentContext(
+                    downsampleTexture.fboId,
+                    downsampleTexture.width,
+                    downsampleTexture.height
+                )
+                GlUtil.clearFocusedBuffers()
+                downsampleProgram.use()
+                downsampleProgram.setSamplerTexIdUniform("uTexSampler", inputTexture.texId, 0)
+                downsampleProgram.setBufferAttribute(
+                    "aFramePosition",
+                    quadVertices,
+                    GlUtil.HOMOGENEOUS_COORDINATE_VECTOR_SIZE
+                )
+                downsampleProgram.setFloatsUniform("uTransformationMatrix", identityMatrix)
+                downsampleProgram.setFloatsUniform("uTexTransformationMatrix", coverCropTexMatrix)
+                downsampleProgram.setFloatsUniform("uTexelOffset", downsampleTexelOffset)
+                downsampleProgram.bindAttributesAndUniforms()
+                GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
+                GlUtil.checkGlError()
 
-            // Passes 2-5: Two H+V separable Gaussian passes at 180x320 for creamy bokeh blur
-            runBlurPass(
-                source = downsampleTexture,
-                target = blurTempTexture,
-                stepX = 1.25f / FastAmbientBlurEffect.DOWNSAMPLE_TEX_WIDTH,
-                stepY = 0f
-            )
-            runBlurPass(
-                source = blurTempTexture,
-                target = blurFinalTexture,
-                stepX = 0f,
-                stepY = 1.25f / FastAmbientBlurEffect.BLUR_TEX_HEIGHT
-            )
-            runBlurPass(
-                source = blurFinalTexture,
-                target = blurTempTexture,
-                stepX = 1.65f / FastAmbientBlurEffect.BLUR_TEX_WIDTH,
-                stepY = 0f
-            )
-            runBlurPass(
-                source = blurTempTexture,
-                target = blurFinalTexture,
-                stepX = 0f,
-                stepY = 1.65f / FastAmbientBlurEffect.BLUR_TEX_HEIGHT
-            )
+                // Passes 2-5: Two H+V separable Gaussian passes at 180x320
+                runBlurPass(
+                    program = blurProgram,
+                    source = downsampleTexture,
+                    target = blurTempTexture,
+                    stepX = 1.25f / FastAmbientBlurEffect.DOWNSAMPLE_TEX_WIDTH,
+                    stepY = 0f
+                )
+                runBlurPass(
+                    program = blurProgram,
+                    source = blurTempTexture,
+                    target = blurFinalTexture,
+                    stepX = 0f,
+                    stepY = 1.25f / FastAmbientBlurEffect.BLUR_TEX_HEIGHT
+                )
+                runBlurPass(
+                    program = blurProgram,
+                    source = blurFinalTexture,
+                    target = blurTempTexture,
+                    stepX = 1.65f / FastAmbientBlurEffect.BLUR_TEX_WIDTH,
+                    stepY = 0f
+                )
+                runBlurPass(
+                    program = blurProgram,
+                    source = blurTempTexture,
+                    target = blurFinalTexture,
+                    stepX = 0f,
+                    stepY = 1.65f / FastAmbientBlurEffect.BLUR_TEX_HEIGHT
+                )
+            }
 
-            // Composite Pass: blurred 1080x1920 ambient background + sharp centered foreground
+            // Output Pass: solid #000000 clear + optional ambient blur backdrop + CAS-sharpened video
             GlUtil.focusFramebufferUsingCurrentContext(
                 outputTexture.fboId,
                 outputTexture.width,
                 outputTexture.height
             )
-            GlUtil.clearFocusedBuffers()
-            copyProgram.use()
-            copyProgram.setBufferAttribute(
+            GLES20.glClearColor(0f, 0f, 0f, 1f)
+            GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
+            GlUtil.checkGlError()
+
+            if (useBlurBackground && copyProgram != null) {
+                copyProgram.use()
+                copyProgram.setBufferAttribute(
+                    "aFramePosition",
+                    quadVertices,
+                    GlUtil.HOMOGENEOUS_COORDINATE_VECTOR_SIZE
+                )
+                copyProgram.setSamplerTexIdUniform("uTexSampler", blurFinalTexture.texId, 0)
+                copyProgram.setFloatsUniform("uTransformationMatrix", identityMatrix)
+                copyProgram.setFloatsUniform("uTexTransformationMatrix", identityMatrix)
+                copyProgram.bindAttributesAndUniforms()
+                GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
+            }
+
+            sharpCasProgram.use()
+            sharpCasProgram.setBufferAttribute(
                 "aFramePosition",
                 quadVertices,
                 GlUtil.HOMOGENEOUS_COORDINATE_VECTOR_SIZE
             )
-            copyProgram.setSamplerTexIdUniform("uTexSampler", blurFinalTexture.texId, 0)
-            copyProgram.setFloatsUniform("uTransformationMatrix", identityMatrix)
-            copyProgram.setFloatsUniform("uTexTransformationMatrix", identityMatrix)
-            copyProgram.bindAttributesAndUniforms()
-            GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
-
-            copyProgram.setSamplerTexIdUniform("uTexSampler", inputTexture.texId, 0)
-            copyProgram.setFloatsUniform("uTransformationMatrix", sharpTransformMatrix)
-            copyProgram.setFloatsUniform("uTexTransformationMatrix", identityMatrix)
-            copyProgram.bindAttributesAndUniforms()
+            sharpCasProgram.setSamplerTexIdUniform("uTexSampler", inputTexture.texId, 0)
+            sharpCasProgram.setFloatsUniform("uTransformationMatrix", sharpTransformMatrix)
+            sharpCasProgram.setFloatsUniform("uTexTransformationMatrix", identityMatrix)
+            sharpCasProgram.setFloatsUniform("uTexelSize", sharpTexelSize)
+            sharpCasProgram.setFloatUniform("uSharpness", sharpenStrength.coerceIn(0f, 1.2f))
+            sharpCasProgram.bindAttributesAndUniforms()
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
             GlUtil.checkGlError()
 
@@ -297,15 +331,17 @@ private class FastAmbientBlurShaderProgram(
             blurTempTexture.release()
             blurFinalTexture.release()
             outputTexture.release()
-            downsampleProgram.delete()
-            blurProgram.delete()
-            copyProgram.delete()
+            downsampleProgram?.delete()
+            blurProgram?.delete()
+            copyProgram?.delete()
+            sharpCasProgram.delete()
         } catch (e: GlUtil.GlException) {
             throw VideoFrameProcessingException(e)
         }
     }
 
     private fun runBlurPass(
+        program: GlProgram,
         source: GlTextureInfo,
         target: GlTextureInfo,
         stepX: Float,
@@ -313,17 +349,17 @@ private class FastAmbientBlurShaderProgram(
     ) {
         GlUtil.focusFramebufferUsingCurrentContext(target.fboId, target.width, target.height)
         GlUtil.clearFocusedBuffers()
-        blurProgram.use()
-        blurProgram.setSamplerTexIdUniform("uTexSampler", source.texId, 0)
-        blurProgram.setBufferAttribute(
+        program.use()
+        program.setSamplerTexIdUniform("uTexSampler", source.texId, 0)
+        program.setBufferAttribute(
             "aFramePosition",
             quadVertices,
             GlUtil.HOMOGENEOUS_COORDINATE_VECTOR_SIZE
         )
-        blurProgram.setFloatsUniform("uTransformationMatrix", identityMatrix)
-        blurProgram.setFloatsUniform("uTexTransformationMatrix", identityMatrix)
-        blurProgram.setFloatsUniform("uStep", floatArrayOf(stepX, stepY))
-        blurProgram.bindAttributesAndUniforms()
+        program.setFloatsUniform("uTransformationMatrix", identityMatrix)
+        program.setFloatsUniform("uTexTransformationMatrix", identityMatrix)
+        program.setFloatsUniform("uStep", floatArrayOf(stepX, stepY))
+        program.bindAttributesAndUniforms()
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
         GlUtil.checkGlError()
     }
@@ -333,24 +369,26 @@ private class FastAmbientBlurShaderProgram(
         inputWidth: Int,
         inputHeight: Int
     ) {
-        downsampleTexture = ensureTextureSize(
-            glObjectsProvider,
-            downsampleTexture,
-            FastAmbientBlurEffect.DOWNSAMPLE_TEX_WIDTH,
-            FastAmbientBlurEffect.DOWNSAMPLE_TEX_HEIGHT
-        )
-        blurTempTexture = ensureTextureSize(
-            glObjectsProvider,
-            blurTempTexture,
-            FastAmbientBlurEffect.BLUR_TEX_WIDTH,
-            FastAmbientBlurEffect.BLUR_TEX_HEIGHT
-        )
-        blurFinalTexture = ensureTextureSize(
-            glObjectsProvider,
-            blurFinalTexture,
-            FastAmbientBlurEffect.BLUR_TEX_WIDTH,
-            FastAmbientBlurEffect.BLUR_TEX_HEIGHT
-        )
+        if (useBlurBackground) {
+            downsampleTexture = ensureTextureSize(
+                glObjectsProvider,
+                downsampleTexture,
+                FastAmbientBlurEffect.DOWNSAMPLE_TEX_WIDTH,
+                FastAmbientBlurEffect.DOWNSAMPLE_TEX_HEIGHT
+            )
+            blurTempTexture = ensureTextureSize(
+                glObjectsProvider,
+                blurTempTexture,
+                FastAmbientBlurEffect.BLUR_TEX_WIDTH,
+                FastAmbientBlurEffect.BLUR_TEX_HEIGHT
+            )
+            blurFinalTexture = ensureTextureSize(
+                glObjectsProvider,
+                blurFinalTexture,
+                FastAmbientBlurEffect.BLUR_TEX_WIDTH,
+                FastAmbientBlurEffect.BLUR_TEX_HEIGHT
+            )
+        }
         outputTexture = ensureTextureSize(
             glObjectsProvider,
             outputTexture,
@@ -361,13 +399,19 @@ private class FastAmbientBlurShaderProgram(
         if (inputWidth != lastInputWidth || inputHeight != lastInputHeight) {
             lastInputWidth = inputWidth
             lastInputHeight = inputHeight
-            val (cropX, cropY) = FastAmbientBlurEffect.computeCoverCropFactors(
-                inputWidth = inputWidth,
-                inputHeight = inputHeight,
-                outputWidth = outputWidth,
-                outputHeight = outputHeight
-            )
-            coverCropTexMatrix = FastAmbientBlurEffect.createTexCropMatrix(cropX, cropY)
+            val safeInW = inputWidth.coerceAtLeast(1).toFloat()
+            val safeInH = inputHeight.coerceAtLeast(1).toFloat()
+
+            if (useBlurBackground) {
+                val (cropX, cropY) = FastAmbientBlurEffect.computeCoverCropFactors(
+                    inputWidth = inputWidth,
+                    inputHeight = inputHeight,
+                    outputWidth = outputWidth,
+                    outputHeight = outputHeight
+                )
+                coverCropTexMatrix = FastAmbientBlurEffect.createTexCropMatrix(cropX, cropY)
+                downsampleTexelOffset = floatArrayOf(1.0f / safeInW, 1.0f / safeInH)
+            }
 
             val (scaleX, scaleY) = FastAmbientBlurEffect.computeSharpScaleFactors(
                 inputWidth = inputWidth,
@@ -378,10 +422,7 @@ private class FastAmbientBlurShaderProgram(
                 outputHeight = outputHeight
             )
             sharpTransformMatrix = FastAmbientBlurEffect.createScaleMatrix(scaleX, scaleY)
-            downsampleTexelOffset = floatArrayOf(
-                1.0f / inputWidth.coerceAtLeast(1).toFloat(),
-                1.0f / inputHeight.coerceAtLeast(1).toFloat()
-            )
+            sharpTexelSize = floatArrayOf(0.85f / safeInW, 0.85f / safeInH)
         }
     }
 
@@ -454,6 +495,54 @@ uniform sampler2D uTexSampler;
 varying vec2 vTexSamplingCoord;
 void main() {
   gl_FragColor = vec4(texture2D(uTexSampler, vTexSamplingCoord).rgb, 1.0);
+}
+"""
+
+        const val FRAGMENT_SHARP_CAS_GLSL = """#version 100
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform sampler2D uTexSampler;
+uniform vec2 uTexelSize;
+uniform float uSharpness;
+varying vec2 vTexSamplingCoord;
+
+float luma(vec3 c) {
+  return dot(c, vec3(0.299, 0.587, 0.114));
+}
+
+void main() {
+  vec3 c = texture2D(uTexSampler, vTexSamplingCoord).rgb;
+  if (uSharpness <= 0.001) {
+    gl_FragColor = vec4(c, 1.0);
+    return;
+  }
+  vec3 n = texture2D(uTexSampler, vTexSamplingCoord + vec2(0.0, -uTexelSize.y)).rgb;
+  vec3 s = texture2D(uTexSampler, vTexSamplingCoord + vec2(0.0,  uTexelSize.y)).rgb;
+  vec3 w = texture2D(uTexSampler, vTexSamplingCoord + vec2(-uTexelSize.x, 0.0)).rgb;
+  vec3 e = texture2D(uTexSampler, vTexSamplingCoord + vec2( uTexelSize.x, 0.0)).rgb;
+
+  float lc = luma(c);
+  float ln = luma(n);
+  float ls = luma(s);
+  float lw = luma(w);
+  float le = luma(e);
+
+  float avg = 0.25 * (ln + ls + lw + le);
+  float detail = lc - avg;
+
+  float minL = min(lc, min(min(ln, ls), min(lw, le)));
+  float maxL = max(lc, max(max(ln, ls), max(lw, le)));
+  float headroom = max(maxL, 1.0);
+  float amp = sqrt(clamp(min(minL, headroom - maxL) / max(maxL, 0.0001), 0.0, 1.0));
+
+  float delta = clamp(detail * uSharpness * (0.45 + 0.55 * amp), -0.09, 0.09);
+  vec3 localMin = min(c, min(min(n, s), min(w, e)));
+  vec3 localMax = max(c, max(max(n, s), max(w, e)));
+  vec3 sharpened = clamp(c + vec3(delta), max(localMin - vec3(0.02), vec3(0.0)), localMax + vec3(0.02));
+  gl_FragColor = vec4(sharpened, 1.0);
 }
 """
     }
